@@ -6,11 +6,11 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "hypermonitor";
-  version = "0.10.1";
+  version = "0.11.0";
 
   src = fetchurl {
     url = "https://git.attodao.cc/AttODao/HyperMonitor/releases/download/server-v${finalAttrs.version}/hypermonitor-server-${finalAttrs.version}-x86_64-linux-musl.tar.gz";
-    hash = "sha256-MGddloGaED090oxldmqdsVA2QtdGqNnVBjZ0v+PQzNg=";
+    hash = "sha256-G8OGtL6Tppr7CeNXlJZ/0U8+oMDQpi6EtS9kfjmStl8=";
   };
 
   dontConfigure = true;
