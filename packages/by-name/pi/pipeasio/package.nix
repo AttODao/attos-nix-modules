@@ -31,7 +31,7 @@ stdenv.mkDerivation (finalAttrs: {
     cmake
     makeWrapper
     ninja
-    pkgs.pkgsCross.mingwW64.stdenv.cc
+    pkgs.pkgsCross.mingw-msvcrt-x86_64.stdenv.cc
     pkg-config
     qt6.wrapQtAppsHook
     wineWow64Packages.stable
