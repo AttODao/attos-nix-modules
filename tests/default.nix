@@ -136,6 +136,214 @@ let
     else
       pkgs.writeText "home-manager-unknown-option" "rejected\n";
 
+  # --- service-catalog -----------------------------------------------------------------------
+  # One registry entry more renders one [[services]] more in the HyperMonitor config and widens
+  # the attos-deck-agent allow-list of its owner by its units (status included); removing it
+  # (the reverse) takes both away. Nothing in the HyperMonitor module names a service.
+  catalogCheck =
+    let
+      registry = extra: {
+        users.groups.agent = { };
+        modules.attos-deck.agent = {
+          enable = true;
+          socketGroup = "agent";
+        };
+        modules.public-services = {
+          "dash.${hostName}.example".hypermonitor = fixtures.services.hypermonitor // {
+            enable = true;
+            host = hostName;
+            agents.${hostName}.socket = "/run/attos-deck-agent.sock";
+          };
+          "git.${hostName}.example".forgejo = fixtures.services.forgejo // {
+            enable = true;
+            host = hostName;
+          };
+        }
+        // extra;
+      };
+      eval =
+        extra:
+        (nixos [
+          nixosModule
+          (registry extra)
+        ]).config;
+      summary = c: {
+        services = map (svc: svc.id) c.modules.hypermonitor-settings.services;
+        units = c.modules.attos-deck.agent.settings.units;
+      };
+      before = summary (eval { });
+      after = summary (eval {
+        "watch.${hostName}.example".jellyfin = fixtures.services.jellyfin // {
+          enable = true;
+          host = hostName;
+        };
+      });
+      added = lib.subtractLists before.services after.services;
+      addedUnits = lib.subtractLists (lib.attrNames before.units) (lib.attrNames after.units);
+      expect = cond: message: if cond then true else throw "service-catalog: ${message}";
+    in
+    assert expect (
+      before.services == [
+        "dash.${hostName}.example"
+        "git.${hostName}.example"
+      ]
+    ) "services ${builtins.toJSON before.services}";
+    assert expect (
+      added == [ "watch.${hostName}.example" ]
+      && builtins.length after.services == builtins.length before.services + 1
+    ) "one entry more did not add exactly one service: ${builtins.toJSON after.services}";
+    assert expect (
+      addedUnits == [ "jellyfin.service" ]
+    ) "one entry more did not add its unit: ${builtins.toJSON addedUnits}";
+    assert expect (
+      after.units."jellyfin.service".allow == [
+        "restart"
+        "status"
+      ]
+    ) "allow ${builtins.toJSON after.units."jellyfin.service"}";
+    assert expect (
+      before.units."forgejo.service".allow == [
+        "restart"
+        "status"
+      ]
+      && before.units ? "hypermonitor.service"
+    ) "allow-list before ${builtins.toJSON before.units}";
+    pkgs.writeText "service-catalog" (builtins.toJSON { inherit before after; });
+
+  # --- hypermonitor ingest --------------------------------------------------------------------
+  # The ingest listener reaches the generated config with its peers, and the firewall opens it
+  # for those peers on the bridge interface only; the bridge's config is checked at build time.
+  ingestCheck =
+    let
+      c =
+        (nixos [
+          nixosModule
+          {
+            networking.nftables.enable = true;
+            modules.public-services."dash.${hostName}.example".hypermonitor =
+              fixtures.services.hypermonitor
+              // {
+                enable = true;
+                host = hostName;
+                ingestListen = "10.0.0.1:8651";
+                ingestPeers = [ "10.0.0.13" ];
+                ingestInterface = "br0";
+                briefRetentionDays = 30;
+              };
+          }
+        ]).config;
+      settings = c.modules.hypermonitor-settings;
+      rules = c.networking.firewall.extraInputRules;
+      expect = cond: message: if cond then true else throw "hypermonitor-ingest: ${message}";
+    in
+    assert expect (
+      settings.ingest_listen == "10.0.0.1:8651"
+      && settings.ingest_peers == [ "10.0.0.13" ]
+      && settings.brief.retention_days == 30
+    ) "settings ${builtins.toJSON settings}";
+    assert expect
+      (lib.hasInfix ''iifname "br0" ip saddr 10.0.0.13 ip daddr 10.0.0.1 tcp dport 8651 accept'' rules)
+      "rules ${rules}";
+    pkgs.writeText "hypermonitor-ingest" rules;
+
+  # --- hypermonitor power -----------------------------------------------------------------------
+  # The host side of suspend/poweroff: two units the agent may only start (and read), and the
+  # attos-jobs status linked next to the published host report; the dashboard side writes the
+  # host's jobs URL into its config.
+  powerCheck =
+    let
+      c =
+        (nixos [
+          nixosModule
+          (enable "hypermonitor-power")
+          fixtures.modules.hypermonitor-power
+          {
+            modules.public-services."dash.${hostName}.example".hypermonitor =
+              fixtures.services.hypermonitor
+              // {
+                enable = true;
+                host = hostName;
+                hosts = [
+                  {
+                    name = "desk";
+                    optional = true;
+                    suspendUnit = "hypermonitor-suspend.service";
+                    poweroffUnit = "hypermonitor-poweroff.service";
+                    jobs = "http://192.0.2.10:9180/attos-jobs.json";
+                  }
+                ];
+              };
+          }
+        ]).config;
+      units = c.modules.attos-deck.agent.settings.units;
+      svc = c.systemd.services;
+      host = lib.head c.modules.hypermonitor-settings.hosts;
+      expect = cond: message: if cond then true else throw "hypermonitor-power: ${message}";
+    in
+    assert expect (
+      units."hypermonitor-suspend.service".allow == [
+        "start"
+        "status"
+      ]
+      &&
+        units."hypermonitor-poweroff.service".allow == [
+          "start"
+          "status"
+        ]
+    ) "agent allow-list ${builtins.toJSON units}";
+    assert expect (
+      svc.hypermonitor-suspend.serviceConfig.Type == "exec"
+      && svc.hypermonitor-poweroff.serviceConfig.Type == "exec"
+      && (svc.hypermonitor-suspend.wantedBy or [ ]) == [ ]
+    ) "units are started on request only";
+    assert expect
+      (lib.elem "L+ /var/lib/host-report-publish/attos-jobs.json - - - - /run/attos-jobs/status.json" c.systemd.tmpfiles.rules)
+      "jobs status link";
+    assert expect (
+      host.jobs == "http://192.0.2.10:9180/attos-jobs.json"
+      && host.suspend_unit == "hypermonitor-suspend.service"
+    ) "dashboard host ${builtins.toJSON host}";
+    pkgs.writeText "hypermonitor-power" (builtins.toJSON { inherit units host; });
+
+  # --- hypermonitor bridge commands -------------------------------------------------------------
+  # Without hermesPackage the Hermes home stays read-only; with it the unit may write it (the
+  # Hermes CLI updates kanban.db) and Python may map writable executable memory.
+  bridgeCommandsCheck =
+    let
+      unit =
+        extra:
+        (nixos [
+          nixosModule
+          (enable "hypermonitor-bridge")
+          fixtures.modules.hypermonitor-bridge
+          { modules.hypermonitor-bridge = extra; }
+        ]).config.systemd.services.hypermonitor-bridge.serviceConfig;
+      plain = unit { };
+      commands = unit {
+        hermesPackage = pkgs.hello;
+        promptListen = "127.0.0.1:8652";
+        chatUrl = "https://hermes.example/#/sessions/{session}";
+      };
+      expect = cond: message: if cond then true else throw "hypermonitor-bridge-commands: ${message}";
+      pick = sc: { inherit (sc) ReadOnlyPaths ReadWritePaths MemoryDenyWriteExecute; };
+    in
+    assert expect (
+      plain.ReadOnlyPaths == [ "/var/lib/hermes/.hermes" ]
+      && plain.ReadWritePaths == [ ]
+      && plain.MemoryDenyWriteExecute
+    ) "read-only ${builtins.toJSON (pick plain)}";
+    assert expect (
+      commands.ReadOnlyPaths == [ ]
+      && commands.ReadWritePaths == [ "/var/lib/hermes/.hermes" ]
+      && !commands.MemoryDenyWriteExecute
+    ) "commands ${builtins.toJSON (pick commands)}";
+    pkgs.writeText "hypermonitor-bridge-commands" (
+      builtins.toJSON {
+        plain = pick plain;
+        commands = pick commands;
+      }
+    );
+
   # --- modules-disabled ---------------------------------------------------------------------
   summary =
     { config, options, ... }:
@@ -204,6 +412,10 @@ let
 in
 {
   modules-disabled = disabledCheck;
+  service-catalog = catalogCheck;
+  hypermonitor-ingest = ingestCheck;
+  hypermonitor-power = powerCheck;
+  hypermonitor-bridge-commands = bridgeCommandsCheck;
   home-manager-unknown-option = homeUnknownOption;
 }
 // moduleChecks

@@ -49,6 +49,11 @@ let
       dataDir = "/srv/hermes";
       private = true;
     };
+    hypermonitor = {
+      backendUrl = "http://127.0.0.1:8650";
+      private = true;
+      hosts = [ { name = hostName; } ];
+    };
     immich = {
       backendUrl = "http://127.0.0.1:2283";
       dataDir = "/srv/immich";
@@ -115,6 +120,33 @@ in
 
   modules = {
     attos-jobs.modules.attos-jobs.socketGroup = "wheel";
+    # The units are started through the agent; the jobs status is published by host-report.
+    hypermonitor-power.modules = {
+      attos-deck.agent = {
+        enable = true;
+        socketGroup = "wheel";
+      };
+      attos-jobs = {
+        enable = true;
+        socketGroup = "wheel";
+      };
+      host-report = {
+        enable = true;
+        publish = {
+          enable = true;
+          address = "127.0.0.1";
+        };
+      };
+    };
+    hypermonitor-bridge.modules.hypermonitor-bridge = {
+      server = "http://10.0.0.1:8651";
+      categories = [
+        {
+          id = "news";
+          label = "News";
+        }
+      ];
+    };
     # The bridge listens on the SSH address registered for the same hostname.
     ccpocket.modules.public-services.${fqdn "ccpocket"}.ssh = {
       enable = true;
