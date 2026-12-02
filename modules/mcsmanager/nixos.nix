@@ -61,17 +61,16 @@ let
       keyFile
     ]
     ++ lib.optional (kind == "web" && cfg.initialAdminFile != null) cfg.initialAdminFile;
-    path = lib.mkDefault (
-      [
-        pkgs.bash
-        pkgs.coreutils
-        pkgs.procps
-        pkgs.gnutar
-        pkgs.unzip
-      ]
-      ++ lib.optionals (kind == "daemon") (
-        [ pkgs.jre_headless ] ++ lib.optional (cfg.javaPackages != { }) javaCommands
-      )
+    # Not mkDefault: NixOS always defines a default path, which would replace the whole list.
+    path = [
+      pkgs.bash
+      pkgs.coreutils
+      pkgs.procps
+      pkgs.gnutar
+      pkgs.unzip
+    ]
+    ++ lib.optionals (kind == "daemon") (
+      [ pkgs.jre_headless ] ++ lib.optional (cfg.javaPackages != { }) javaCommands
     );
     serviceConfig = {
       Type = lib.mkDefault "simple";
