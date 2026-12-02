@@ -9,6 +9,16 @@
 # personal-nix (attodesk, attolap).
 Service 'systemd-logind.service' has both 'reloadIfChanged' and 'reloadTriggers' set.
 
+# Release checks of third-party inputs during the nixpkgs 26.11 → 27.05 transition (the first
+# line of both messages is only "You are using", so this one substring covers both):
+# - nixos-mailserver's default.nix (imported by modules/mailserver, warns even when disabled, so
+#   every module-* check here): its main is still 26.11 while this flake's nixpkgs is 27.05.
+#   Remove when the nixos-mailserver pin in flake.nix moves to a main that says 27.05.
+# - Home Manager's home-environment.nix ("<user> profile: You are using"): HM master is 27.05
+#   while the consumers' nixpkgs (server-nix, personal-nix main) is still 26.11. Goes away once
+#   their weekly update PRs move nixpkgs to 27.05.
+You are using
+
 # rust-overlay's lib/mk-aggregated.nix (rust toolchain of honkers-railway-launcher), an input of
 # aagl-gtk-on-nix in personal-nix (attodesk). Remove when aagl's rust-overlay pin drops them.
 stdenv.isLinux is deprecated, use stdenv.hostPlatform.isLinux instead
