@@ -57,6 +57,11 @@ in
 {
   config = lib.mkMerge [
     { assertions = selected.assertions; }
+    # flake.nix imports the upstream module into every host, and the pinned upstream rev warns about
+    # a Nixpkgs release mismatch even where the mailserver is disabled. Keep the check only where it
+    # is enabled, as upstream does from 97ad039 ("Fold nixpkgs release check option into
+    # assertions"); remove this when the nixos-mailserver pin includes that commit.
+    (lib.mkIf (!selected.enabled) { mailserver.enableNixpkgsReleaseCheck = false; })
     (lib.mkIf selected.enabled (
       lib.mkMerge [
         {
