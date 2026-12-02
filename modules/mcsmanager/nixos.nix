@@ -27,6 +27,17 @@ let
       initialAdmin = cfg.initialAdminFile != null;
     }
   );
+  # java<name> → <package>/bin/java; the JVM resolves its home through the symlink.
+  javaCommands = pkgs.runCommand "mcsmanager-java-commands" { } (
+    ''
+      mkdir -p $out/bin
+    ''
+    + lib.concatStrings (
+      lib.mapAttrsToList (name: package: ''
+        ln -s ${lib.getBin package}/bin/java $out/bin/${lib.escapeShellArg "java${name}"}
+      '') cfg.javaPackages
+    )
+  );
   nonRoot =
     user:
     user != "root"
@@ -58,7 +69,9 @@ let
         pkgs.gnutar
         pkgs.unzip
       ]
-      ++ lib.optional (kind == "daemon") pkgs.jre_headless
+      ++ lib.optionals (kind == "daemon") (
+        [ pkgs.jre_headless ] ++ lib.optional (cfg.javaPackages != { }) javaCommands
+      )
     );
     serviceConfig = {
       Type = lib.mkDefault "simple";
@@ -165,6 +178,12 @@ in
         {
           assertion = root != "/";
           message = "mcsmanager: dataDir must be a dedicated service directory, not the filesystem root.";
+        }
+        {
+          assertion = lib.all (name: builtins.match "[A-Za-z0-9._+-]+" name != null) (
+            lib.attrNames cfg.javaPackages
+          );
+          message = "mcsmanager: javaPackages names become java<name> commands; use only letters, digits and ._+-.";
         }
       ];
       systemd.tmpfiles.rules =
