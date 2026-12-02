@@ -362,7 +362,12 @@ unknown_warnings() {
     }
     {
       hit = 0
-      for (i = 1; i <= n; i++) if (index($2, pat[i])) { used[i] = 1; hit = 1; break }
+      for (i = 1; i <= n; i++) {
+        # A pattern starting with ^ matches only at the start of the message.
+        if (substr(pat[i], 1, 1) == "^") ok = index($2, substr(pat[i], 2)) == 1
+        else ok = index($2, pat[i]) > 0
+        if (ok) { used[i] = 1; hit = 1; break }
+      }
       if (!hit) {
         if (!($2 in where)) { order[++m] = $2; where[$2] = $1 }
         else if (index(", " where[$2] ", ", ", " $1 ", ") == 0) where[$2] = where[$2] ", " $1
