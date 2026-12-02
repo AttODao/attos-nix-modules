@@ -58,6 +58,12 @@ in
         default = 24444;
         description = "Daemon HTTP/WebSocket listener under /daemon/; never opened by this module.";
       };
+      javaPackages = lib.mkOption {
+        type = lib.types.attrsOf lib.types.package;
+        default = { };
+        example = lib.literalExpression ''{ "25" = pkgs.jdk25_headless; }'';
+        description = "Additional Java runtimes on the daemon PATH, each as the command `java<name>` running that package's `bin/java` (e.g. `java25` for start commands of instances that need Java 25). `java` stays the default `pkgs.jre_headless`.";
+      };
       backendUrl = upstream "Management web upstream reachable by the HTTPS gateway.";
       daemonBackendUrl = upstream "Daemon upstream reachable by the same HTTPS gateway; route /daemon/ without stripping its prefix.";
       backendAddress = nullableName "Native game backend address reachable by the gateway; independent of management visibility.";
