@@ -328,9 +328,21 @@ eval_setup() {
 }
 
 # Warning messages on stdin → one normalised message per line (no colours, store hashes or temp dirs).
+# A message is its first line; when that is empty (multi-line messages such as aagl's release check
+# start with a newline), the first non-empty line after it.
 normalize_warnings() {
-  sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | { grep -E '(evaluation warning|trace: warning):' || true; } |
-    sed -E -e 's/^.*(evaluation warning|trace: warning): *//' \
+  sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' |
+    awk '
+      match($0, /(evaluation warning|trace: warning):/) {
+        rest = substr($0, RSTART + RLENGTH)
+        sub(/^[[:space:]]+/, "", rest)
+        pending = (rest == "")
+        if (!pending) print rest
+        next
+      }
+      pending && NF { sub(/^[[:space:]]+/, ""); print; pending = 0 }
+    ' |
+    sed -E \
       -e 's|/nix/store/[0-9a-z]{32}-|/nix/store/<hash>-|g' \
       -e "s|$eval_tmp/[^/ ]*|<consumer>|g" \
       -e 's/[[:space:]]+$//'
