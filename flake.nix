@@ -10,7 +10,7 @@
       inputs.nixpkgs-lib.follows = "nixpkgs";
     };
     home-manager = {
-      url = "github:nix-community/home-manager/54f903fdaaf5d5720ed36706fe75332af69eb793";
+      url = "github:nix-community/home-manager/143473a3f5ea6e53c3b3160ea2fa1bf0d57c2440";
       flake = false;
     };
     claude-code-nix = {
@@ -19,7 +19,7 @@
     };
     # hermes moduleが使うupstream NixOS moduleと、hermes-desktopのsource。
     # upstreamのPython環境はupstreamのlockで固定するため、nixpkgsはfollowsしない。
-    hermes-agent.url = "github:NousResearch/hermes-agent/v0.23.4";
+    hermes-agent.url = "github:NousResearch/hermes-agent/v0.23.6";
     # scarlett-driver（CLI・daemon・gpui GUI）。root直下のpackage.nixでsourceからbuildする。
     scarlett-driver = {
       url = "git+https://git.attodao.cc/AttODao/scaelett-driver?ref=refs/tags/v0.1.1";
