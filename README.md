@@ -144,7 +144,7 @@ workbench/                  作業dir（nix-setup）のdevenv・AGENTS.md・setu
 .forgejo/
   consumers                 CIで評価する利用側repoの一覧
   known-warnings            CIが許す評価warning（出どころのcomment付き）
-  workflows/                pr-check（PRの評価）、update（週次の更新PR）、docs（wikiのoption表）
+  workflows/                pr-check（PRの評価）、update（週次のOCI image更新PR、Renovate）、docs（wikiのoption表）
 ```
 
 flake出力: `nixosModules.default`（別名 `nixos.default`、`modules.nixos.default`）、`modules.homeManager.{default,<name>}`（別名 `homeModules`）、`overlays.default`、`attopkgs`、`packages` / `legacyPackages`（x86_64-linux）、`formatter`（nixfmt。`nix fmt -- <files>`）、`checks`（下記の検証）。
@@ -435,14 +435,14 @@ Open-Deckのupstream desktop entryは `--no-sandbox` を使うため、Electron 
 
 ## 自動更新
 
-Forgejo Actions（`.forgejo/workflows/update.yml`）が毎週土曜03:00 JST（手動実行も可）に更新PRを作る。ホストのtoplevelはbuildせず評価だけで、`update/packages` だけが変更したcustom packageをbuildする（下記）。jobは共有Docker runner（label `docker`）上の固定digestの `nixos/nix` containerで動き、repoは `git clone` で取得する。`update/flake-inputs` と `update/packages` はbot accountを使わない。jobはrunの自動tokenで `update/<name>` branchへpushするだけで（`attos-ci pr` の `ATTOS_CI_PUSH_ONLY`。PR本文はcommit messageの本文）、PRはActionsの外の定期job（Hermesの `update-pr-open`）がそのbranchからSSHのAGit pushで開く（自動tokenで開いたPRはActions bot名義になるため）。secretは `ATTIC_TOKEN`（binary cacheへのpush）と、OCI imageのjob（Renovate）だけが使う `BOT_TOKEN` で、使うstepにだけ渡す。3つのjobは `needs:` で直列に走る（複数ホストの評価を共有runnerで並列に走らせるとOOMするため）。評価する利用側は `.forgejo/consumers`（1行に `owner/repo`）で、各repoの `nixosConfigurations` の全ホストを評価する（ホストの追加・廃止でこのファイルは変えない。`owner/repo:host,host` と書くとそのホストだけ）。手動実行時のinput `consumers` で上書きできる。PRのタイトル・本文は日本語。
+更新PRは毎週土曜03:00 JSTに作る。flake input（`update/flake-inputs`）とcustom package（`update/packages`）のPRは、Hermesの定期job `nix-update-pr`（Forgejo Actionsではない）がmainをcloneし、`attos-ci` の同じ手順（`update-shared`／`update-packages`、`check-consumers --report-warnings`、`ATTOS_CI_COMMIT_ONLY` の `pr`）を `heavy run` でattodesk（届かなければhermes上のメモリ制限付きscope）で実行し、できたcommitをEruMaruとしてSSHのAGit push（`refs/for/main/update/<name>`、commitの件名がタイトル、本文がPR本文）で出す。同じtopicに古いPRが開いたままでfast-forwardにならない週は、日付付きtopic（`update/<name>-YYYYMMDD`）へ出す。変更が無ければ何もpushせず、手順が失敗した段階はpushしない（結果と失敗はHyperMonitorのnoticeになる）。続けて利用側（server-nix・personal-nix）の `update/flake-inputs` も同じjobが作る。binary cacheへのinput sourceのpushはしない（mainのpr-checkが埋める）。OCI imageはForgejo Actions（`.forgejo/workflows/update.yml`、同じ時刻、手動実行も可）のRenovateだけが更新し、そのjobだけがsecret `BOT_TOKEN` を使う。ホストのtoplevelはbuildせず評価だけで、`update/packages` だけが変更したcustom packageをbuildする（下記）。評価する利用側は `.forgejo/consumers`（1行に `owner/repo`）で、各repoの `nixosConfigurations` の全ホストを評価する（ホストの追加・廃止でこのファイルは変えない。`owner/repo:host,host` と書くとそのホストだけ）。PRのタイトル・本文は日本語。
 
 - `update/flake-inputs`: HM revision・hermes-agent release tag・flake.lock。
 - `update/packages`: version固定のcustom package（Open-DeckのAppImage、CC Pocket Bridgeを含む）、Pi plugin catalog（`modules/pi/resources.nix`）とskill repo（`modules/skills/sources.nix`）の固定。StrataのAPI専用image（`modules/strata/nixos.nix`）はRenovateの対象外で、registryのtag一覧から全flavorの`<version>-<flavor>`が揃う最新の数値版を選び、tag・digestをまとめて更新する。取得失敗や揃う版がない場合はimageの固定を変更しない。
 - OCI image: Renovate（`renovate.json`）がmodule内の `image = lib.mkDefault "name:tag@sha256:..."` とForgejo runner labelの `docker://name:tag@sha256:...` をimageごとのPRで更新する。PostgreSQLのmajor更新はdump/restoreが必要なため無効。
 
-flake input・packageのPRは、このflakeのcheck・packagesの評価と利用側全ホストの `--override-input` 評価（buildなし）を通してから作る。`update/packages` はさらに、bumpでderivationが変わったpackageをx86_64-linuxでbuildする（評価ではbuild・installCheckが走らず、upstreamのlayout変更が実機の適用で初めて壊れるため）。buildに失敗したpackageはbumpを戻してPR本文に失敗logを載せ、PR作成後にjobを失敗させる。build分だけjobが延びるため、timeoutは90分。container storeは毎回空なので、build入力はcache.nixos.orgから取得する（runnerの負荷はbumpされたpackageの数に比例し、変更なしの週は増えない）。評価で出た `evaluation warning:`・`trace: warning:` のうち `.forgejo/known-warnings`（1行1つの固定文字列。`^` で始まる行はmessageの先頭にだけ一致する。各行の上に出どころのcomment）に無いものはPR本文の「新しい評価warning」に載り、そのPRのpr-checkが失敗する。処理は `attos-ci`（[packages/README.md](packages/README.md)）。
-mergeは手動。必要ならmerge前にホストで `nixos-rebuild build` する。利用側は各repoの週次更新PR（土曜05:00 JST）でpinを上げて採用し、各ホストが自身でbuild・適用する。
+flake input・packageのPRは、このflakeのcheck・packagesの評価と利用側全ホストの `--override-input` 評価（buildなし）を通してから作る。`update/packages` はさらに、bumpでderivationが変わったpackageをx86_64-linuxでbuildする（評価ではbuild・installCheckが走らず、upstreamのlayout変更が実機の適用で初めて壊れるため）。buildに失敗したpackageはbumpを戻してPR本文に失敗logを載せ、PRを出した後でその回を失敗として通知する。評価で出た `evaluation warning:`・`trace: warning:` のうち `.forgejo/known-warnings`（1行1つの固定文字列。`^` で始まる行はmessageの先頭にだけ一致する。各行の上に出どころのcomment）に無いものはPR本文の「新しい評価warning」に載り、そのPRのpr-checkが失敗する。処理は `attos-ci`（[packages/README.md](packages/README.md)）。
+checkが通った更新PRはHermesがmergeする。必要ならmerge前にホストで `nixos-rebuild build` する。利用側は各repoの週次更新PR（同じjobの続き）でpinを上げて採用し、各ホストが自身でbuild・適用する。
 共有runnerは外部のjobも実行するため、このrepoと利用側repoのmainはbranch protectionでbotにPR作成だけを許す運用を推奨する。
 
 ## PRの評価
