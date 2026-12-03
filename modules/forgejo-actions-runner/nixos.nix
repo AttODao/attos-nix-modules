@@ -45,7 +45,7 @@ in
               labels = lib.mkIf cfg.docker (
                 lib.mkDefault [
                   "ubuntu-latest:docker://ghcr.io/catthehacker/ubuntu:act-24.04@sha256:ec71379920ae661882910d95c58388fb595c0601291d7923a7da9269af9f1677"
-                  "docker:docker://node:24.23.0-bookworm@sha256:cc20f01f0ea153efb1ec65804424f45637920784bba93874171d228c386fcb5f"
+                  "docker:docker://node:26.14.0-bookworm@sha256:a267362a914c45558402f13d3060af8fabefaee587799f2bb03f688108779f4d"
                 ]
               );
             };
