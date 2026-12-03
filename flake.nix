@@ -9,8 +9,9 @@
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";
     };
+    # masterブランチ（HMのunstable）を追う。revはflake.lockで固定し、週次更新で進める。
     home-manager = {
-      url = "github:nix-community/home-manager/143473a3f5ea6e53c3b3160ea2fa1bf0d57c2440";
+      url = "github:nix-community/home-manager";
       flake = false;
     };
     claude-code-nix = {
