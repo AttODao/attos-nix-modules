@@ -26,7 +26,7 @@ substitute() {
 usage() {
   cat >&2 <<'USAGE'
 usage: attos-ci COMMAND [ARGS]
-  update-shared            bump attos-nix-modules inputs: HM/hermes pins in flake.nix, flake.lock
+  update-shared            bump attos-nix-modules inputs: hermes pin in flake.nix, flake.lock (HM follows master)
   update-packages          nix-update every versioned custom package and registry-based Strata API images, update-nix-fetchgit the Pi and skill sources,
                            then build every package whose derivation changed (a failed build reverts that bump)
   check-flake              evaluate every checks.x86_64-linux drvPath (one nix process each) and the packages output
@@ -45,15 +45,11 @@ USAGE
 }
 
 update_shared() {
-  local hm tag
-  hm=$(git ls-remote https://github.com/nix-community/home-manager refs/heads/master | cut -f1)
-  [[ $hm =~ ^[0-9a-f]{40}$ ]] || { echo "::error::could not resolve home-manager master" >&2; exit 1; }
-  substitute flake.nix "github:nix-community/home-manager/$hm" "s|(github:nix-community/home-manager/)[0-9a-f]{40}|\1$hm|"
+  local tag
   # Releases only: skip calendar (v2026.x), rc and +canary tags.
   tag=$(git ls-remote --tags --refs https://github.com/NousResearch/hermes-agent 'v*' | sed 's|.*refs/tags/||' | grep -E '^v[0-9]{1,3}\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
   [ -n "$tag" ] || { echo "::error::could not resolve a hermes-agent release tag" >&2; exit 1; }
   substitute flake.nix "github:NousResearch/hermes-agent/$tag" "s|(github:NousResearch/hermes-agent/)v[0-9.]+|\1$tag|"
-  substitute README.md "現在は \`$hm\`" "s|(現在は \`)[0-9a-f]{40}|\1$hm|"
   nix flake update
 }
 
