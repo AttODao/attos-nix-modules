@@ -23,3 +23,8 @@ You are using
 # aagl-gtk-on-nix in personal-nix (attodesk). Remove when aagl's rust-overlay pin drops them.
 stdenv.isLinux is deprecated, use stdenv.hostPlatform.isLinux instead
 stdenv.isDarwin is deprecated, use stdenv.hostPlatform.isDarwin instead
+
+# aagl-gtk-on-nix's module/version.nix release branch check (aaglReleaseBranch 26.11 against
+# nixpkgs 27.05), personal-nix (attodesk). Remove when aagl's main moves aaglReleaseBranch to 27.05
+# (personal-nix lists the same line).
+The aagl-gtk-on-nix release branch is 26.11, but the current
