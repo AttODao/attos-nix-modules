@@ -1,89 +1,28 @@
-# Weekly update PRs. Host toplevels are only evaluated; the packages job also builds the custom
-# packages whose derivation a bump changed (a failed build reverts that bump, is listed in the PR
-# body and fails the job). New evaluation warnings are listed in the PR body (its pr-check then
-# fails until they are fixed or added to .forgejo/known-warnings). Jobs run in a pinned Nix
-# container on the shared Docker runner, one at a time (consumer evaluation of every host would
-# OOM the runner if run in parallel).
+# Weekly OCI image pin update PRs (Renovate). The flake input (update/flake-inputs) and custom
+# package (update/packages) update PRs are no longer made here: Hermes' weekly cron job
+# (nix-update-pr, Saturday 03:00 JST) runs the same attos-ci steps (update-shared /
+# update-packages, check-consumers --report-warnings, pr with ATTOS_CI_COMMIT_ONLY) on attodesk and
+# opens the pull requests as a regular user over SSH (AGit). That job does not push the input
+# sources to the binary cache (no ATTIC_TOKEN); the pr-check runs on main still fill it.
 #
-# flake-inputs and packages use no bot account: `attos-ci pr` with ATTOS_CI_PUSH_ONLY pushes the
-# update/<name> branch with the run's automatic token, the pull request body in the commit message,
-# and a scheduled job outside Actions (Hermes, update-pr-open) opens the pull request from that
-# branch over SSH as a regular user, so that its checks run. Secrets: ATTIC_TOKEN (push to the
-# binary cache) and, for the images job only, BOT_TOKEN (Renovate opens its pull requests through
-# the API); each is passed only to the steps that need it.
+# Secret: BOT_TOKEN (Renovate opens its pull requests through the API), passed only to that step.
 name: update
 on:
   schedule:
     - cron: "0 18 * * 5" # Saturday 03:00 JST
-  workflow_dispatch:
-    inputs:
-      consumers:
-        description: "Consumers to evaluate (owner/repo, or owner/repo:host,host for some hosts ...); empty uses .forgejo/consumers"
-        type: string
-        required: false
-        default: ""
+  workflow_dispatch: {}
 
 env:
-  # Flake inputs and outputs are also substituted from the private binary cache on attobox
-  # (Attic, server-nix); an unreachable cache only costs the timeout, then Nix fetches as before.
+  # Nix is also substituted from the private binary cache on attobox (Attic, server-nix); an
+  # unreachable cache only costs the timeout, then Nix fetches as before.
   NIX_CONFIG: |
     experimental-features = nix-command flakes
     extra-substituters = https://cache.attodao.cc/ci
     extra-trusted-public-keys = ci:srH2BUGXoEpH8toJDNpuJtyGSKfCpysKlKXydEZO9Z8=
     connect-timeout = 5
-  # Where `attos-ci cache-push` pushes the fetched input sources (secret ATTIC_TOKEN).
-  ATTIC_ENDPOINT: https://cache.attodao.cc/
-  ATTIC_CACHE: ci
-  # Consumers evaluated against each update; empty (scheduled runs) reads .forgejo/consumers.
-  CONSUMERS: ${{ inputs.consumers }}
 
 jobs:
-  flake-inputs:
-    runs-on: docker
-    timeout-minutes: 60
-    container:
-      image: nixos/nix:2.35.3@sha256:ff480dbb23511aa1c10710aa068ceea5b93fed9bfce5f5379f3a6b07282cbc7b
-    steps:
-      - run: git clone -q -b main "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
-      - run: nix run .#attos-ci -- update-shared
-      - run: nix run .#attos-ci -- check-consumers --report-warnings $CONSUMERS
-      - run: nix run .#attos-ci -- cache-push
-        env:
-          ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
-      - run: |
-          nix run .#attos-ci -- pr update/flake-inputs "chore(flake): Home Manager・nixpkgs・固定inputを更新"
-        env:
-          ATTOS_CI_PUSH_ONLY: "1"
-          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  packages:
-    needs: flake-inputs
-    if: ${{ !cancelled() }}
-    runs-on: docker
-    # Evaluation plus the builds of the bumped packages (usually a few per week, each a few
-    # minutes; the container store starts empty, so build inputs come from cache.nixos.org).
-    timeout-minutes: 90
-    container:
-      image: nixos/nix:2.35.3@sha256:ff480dbb23511aa1c10710aa068ceea5b93fed9bfce5f5379f3a6b07282cbc7b
-    steps:
-      - run: git clone -q -b main "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
-      - run: nix run .#attos-ci -- update-packages
-      - run: nix run .#attos-ci -- check-consumers --report-warnings $CONSUMERS
-      - run: nix run .#attos-ci -- cache-push
-        env:
-          ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
-      - run: |
-          nix run .#attos-ci -- pr update/packages "chore(packages): 自前パッケージとPiリソースを更新"
-        env:
-          ATTOS_CI_PUSH_ONLY: "1"
-          FORGEJO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      # The PR keeps only the bumps that built; fail the job so a reverted bump is not missed.
-      - run: |
-          if [ -s .attos-ci-build-failures ]; then cat .attos-ci-build-failures; exit 1; fi
-
   images:
-    needs: packages
-    if: ${{ !cancelled() }}
     runs-on: docker
     timeout-minutes: 30
     container:
