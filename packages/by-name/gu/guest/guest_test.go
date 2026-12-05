@@ -160,6 +160,20 @@ func TestFindInstance(t *testing.T) {
 	}
 }
 
+func TestDeviceNames(t *testing.T) {
+	list := []byte(`[{"name":"box","type":"container","devices":{"root":{"type":"disk"},"gpu":{"type":"gpu"}},"expanded_devices":{"eth0":{"type":"nic"}}}]`)
+	found, err := findInstance(list, "box", container)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := deviceNames(found); !slices.Equal(got, []string{"gpu", "root"}) {
+		t.Errorf("got %v", got)
+	}
+	if got := deviceNames(map[string]any{}); len(got) != 0 {
+		t.Errorf("no devices: %v", got)
+	}
+}
+
 func TestDeviceValues(t *testing.T) {
 	devices, err := testConfig(t).Guests["worker"].devices()
 	if err != nil {

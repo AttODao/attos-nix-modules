@@ -245,11 +245,12 @@ func syncDevices(name string, definition guestDefinition) error {
 	if err != nil {
 		return err
 	}
-	out, err := incus(true, nil, "config", "device", "list", name)
+	current, err := instance(name, definition.Type)
 	if err != nil {
 		return err
 	}
-	existing := strings.Split(out, "\n")
+	// Read the names from JSON: since Incus 7, `config device list` prints a table, not one name per line.
+	existing := deviceNames(current)
 	for _, device := range definition.ManagedDeviceNames {
 		fields, ok := devices[device]
 		if !ok {

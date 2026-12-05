@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -112,4 +114,10 @@ func findInstance(list []byte, name, kind string) (map[string]any, error) {
 		}
 	}
 	return nil, nil
+}
+
+// deviceNames lists the instance's own devices (not ones inherited from profiles) from an `incus list --format=json` item.
+func deviceNames(item map[string]any) []string {
+	devices, _ := item["devices"].(map[string]any)
+	return slices.Sorted(maps.Keys(devices))
 }
