@@ -25,6 +25,10 @@ let
       path = "/api/v1/auth/login";
       status = 401;
     };
+    attotube = {
+      path = "/api/v1/auth/login";
+      status = 401;
+    };
   };
   routes = lib.filter (route: builtins.hasAttr route.service signatures) (ps.routes config);
   # Traefik uses logrus.JSONFormatter -> encoding/json: map keys are sorted.

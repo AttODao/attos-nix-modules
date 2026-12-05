@@ -344,6 +344,90 @@ let
       }
     );
 
+  # --- attotube ---------------------------------------------------------------------------------
+  # A public AttOTube owned by an existing account with the control socket and the manual
+  # migration units, next to a Jellyfin that binds the downloads at their real path and no
+  # longer pulls in ytdl-sub.
+  attotubeCheck =
+    let
+      c =
+        (nixos [
+          nixosModule
+          {
+            users.users.media = {
+              isSystemUser = true;
+              group = "users";
+            };
+            users.groups.operators = { };
+            modules.public-services."tube.${hostName}.example".attotube = fixtures.services.attotube // {
+              enable = true;
+              host = hostName;
+              user = "media";
+              group = "users";
+              saveRoot = "/srv/media/attotube";
+              trustedProxies = [ "10.0.0.1" ];
+              jellyfinApiKeyFile = "/run/secrets/jellyfin-api-key";
+              controlSocketGroup = "operators";
+              migrateFrom = "/srv/media/ytdl-sub";
+              migrateCookieFile = "/run/secrets/cookie.txt";
+              migrateSubscriptions."My List" = "https://www.youtube.com/playlist?list=PL0000000000";
+            };
+            modules.public-services."watch.${hostName}.example".jellyfin = fixtures.services.jellyfin // {
+              enable = true;
+              host = hostName;
+              mediaDir = null;
+              mediaDirs = [ "/srv/media/attotube" ];
+            };
+          }
+        ]).config;
+      settings = c.modules.attotube-settings;
+      svc = c.systemd.services;
+      main = svc.attotube.serviceConfig;
+      dry = svc.attotube-migrate-dry-run;
+      apply = svc.attotube-migrate;
+      jellyfin = svc.jellyfin.serviceConfig;
+      expect = cond: message: if cond then true else throw "attotube: ${message}";
+    in
+    assert expect (
+      settings.listen == "127.0.0.1:8660"
+      && settings.public_origin == "https://tube.${hostName}.example"
+      && settings.save_root == "/srv/media/attotube"
+      && settings.control_socket == "/run/attotube/control.sock"
+      && settings.jellyfin.api_key_file == "/run/credentials/attotube.service/jellyfin-api-key"
+      && settings.auth.trusted_proxies == [ "10.0.0.1" ]
+    ) "settings ${builtins.toJSON settings}";
+    assert expect (
+      main.User == "media"
+      && main.Group == "users"
+      && main.ReadWritePaths == [ "/srv/media/attotube" ]
+      && main.RuntimeDirectory == "attotube"
+      && main.LoadCredential == [ "jellyfin-api-key:/run/secrets/jellyfin-api-key" ]
+      && !(c.users.users ? attotube)
+      && !(c.users.groups ? attotube)
+    ) "service ${builtins.toJSON main}";
+    assert expect
+      (
+        (dry.wantedBy or [ ]) == [ ]
+        && (apply.wantedBy or [ ]) == [ ]
+        && dry.serviceConfig.Type == "oneshot"
+        && dry.serviceConfig.ReadWritePaths == [ "/srv/media" ]
+        && !lib.hasInfix "--apply" dry.serviceConfig.ExecStart
+        && lib.hasSuffix ''"--apply" --cookie-file %d/migrate-cookie'' apply.serviceConfig.ExecStart
+        && lib.hasInfix ''"--subscription" "My List=https://www.youtube.com/playlist?list=PL0000000000"'' apply.serviceConfig.ExecStart
+      )
+      "migration ${
+        builtins.toJSON {
+          inherit (dry) serviceConfig;
+          apply = apply.serviceConfig;
+        }
+      }";
+    assert expect (
+      lib.elem "/srv/media/attotube" jellyfin.BindReadOnlyPaths
+      && !lib.any (lib.hasSuffix ":/ytdl-sub") jellyfin.BindReadOnlyPaths
+      && !c.modules.ytdl-sub.enable
+    ) "jellyfin ${builtins.toJSON jellyfin.BindReadOnlyPaths}";
+    pkgs.writeText "attotube" (builtins.toJSON settings);
+
   # --- modules-disabled ---------------------------------------------------------------------
   summary =
     { config, options, ... }:
@@ -416,6 +500,7 @@ in
   hypermonitor-ingest = ingestCheck;
   hypermonitor-power = powerCheck;
   hypermonitor-bridge-commands = bridgeCommandsCheck;
+  attotube = attotubeCheck;
   home-manager-unknown-option = homeUnknownOption;
 }
 // moduleChecks
