@@ -6,6 +6,7 @@
 }:
 let
   s = ps.select config "strata";
+  identifier = lib.types.strMatching "[A-Za-z0-9][A-Za-z0-9_.-]*";
 in
 {
   imports = [
@@ -30,16 +31,40 @@ in
       };
       dataDir = ps.pathOption "Persistent /data volume (models, prepared packs, tuning and state).";
       models = lib.mkOption {
-        type = lib.types.addCheck (lib.types.listOf (lib.types.strMatching "[A-Za-z0-9][A-Za-z0-9_.-]*")) (
-          xs: xs != [ ]
-        );
+        type = lib.types.addCheck (lib.types.listOf (
+          lib.types.either identifier (
+            lib.types.submodule {
+              options = {
+                family = lib.mkOption {
+                  type = identifier;
+                  example = "qwen4-35b-a3b";
+                  description = "FAMILY passed to Strata.";
+                };
+                model = lib.mkOption {
+                  type = identifier;
+                  example = "Compact";
+                  description = "MODEL passed to Strata.";
+                };
+              };
+            }
+          )
+        )) (xs: xs != [ ]);
         default = [ "IQ3_S" ];
-        example = [
-          "IQ3_S"
-          "IQ3_XXS"
-          "Q2_0"
-        ];
-        description = "MODEL identifiers offered by the session; the first starts after ten seconds.";
+        example = lib.literalExpression ''
+          [
+            "IQ3_S"
+            {
+              family = "qwen4-35b-a3b";
+              model = "Compact";
+            }
+          ]
+        '';
+        description = ''
+          Models offered by the session, one unit each; the first is the default (the session starts it after
+          ten seconds, the wake gateway starts it). A string is a MODEL of Strata's default family (no FAMILY
+          is passed; unit `strata-headless-<model>`). `{ family; model; }` also passes FAMILY; its id
+          `<family>-<model>` names the unit, the preset and the choice in `strata-headless start`.
+        '';
       };
       context = lib.mkOption {
         type = lib.types.nullOr lib.types.nonEmptyStr;

@@ -111,6 +111,13 @@ let
       dataDir = "/srv/strata";
       apiKeyFile = "/run/secrets/strata-api-key";
       flavor = "rocm-gfx110x";
+      models = [
+        "IQ3_S"
+        {
+          family = "qwen4-35b-a3b";
+          model = "Compact";
+        }
+      ];
     };
     vaultwarden = {
       backendUrl = "http://127.0.0.1:8000";
