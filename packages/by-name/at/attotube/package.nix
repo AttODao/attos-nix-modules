@@ -6,11 +6,11 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "attotube";
-  version = "0.1.4";
+  version = "0.1.5";
 
   src = fetchurl {
     url = "https://git.attodao.cc/AttODao/AttOTube/releases/download/v${finalAttrs.version}/attotube-${finalAttrs.version}-x86_64-linux-musl.tar.gz";
-    hash = "sha256-OCS/venpsacxWAcu2LSjdU22/R22NtpiIt8iClzmnos=";
+    hash = "sha256-8bBbTQXoX0RKaVNftTl5GglVOMCBPHXzfjYgcOQIYLY=";
   };
 
   dontConfigure = true;
