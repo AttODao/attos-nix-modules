@@ -74,6 +74,10 @@ in
         let
           n = name entry;
           family = m.family entry;
+          settings = m.settings entry;
+          strataSet = lib.optionalString (
+            settings != [ ]
+          ) "--env ${q "STRATA_SET=${lib.concatStringsSep " " settings}"} ";
           runtime = "/run/${n}";
           prepare = pkgs.writeShellScript "${n}-prepare" ''
             set -euo pipefail
@@ -96,6 +100,7 @@ in
               --env-file ${q "${runtime}/secret/environment"} \
               --env ${q "MODEL=${m.model entry}"} --env ${q "PRESET=headless-${lib.toLower (m.id entry)}"} --env PORT=8080 \
               ${lib.optionalString (family != null) "--env ${q "FAMILY=${family}"} "}\
+              ${strataSet}\
               ${lib.optionalString (cfg.context != null) "--env ${q "CONTEXT=${cfg.context}"} "}\
               ${lib.concatMapStringsSep " " (port: "--publish ${q port}") (ps.publish s 8080 8080)} \
               --volume ${q "${root}:/data"} ${q images.${flavor}}

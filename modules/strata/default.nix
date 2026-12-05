@@ -45,6 +45,12 @@ in
                   example = "Compact";
                   description = "MODEL passed to Strata.";
                 };
+                settings = lib.mkOption {
+                  type = lib.types.listOf (lib.types.strMatching "[A-Za-z0-9_-]+=[^[:space:]]+");
+                  default = [ ];
+                  example = [ "vram-reserve=2048" ];
+                  description = "Advanced engine settings for this model, passed as STRATA_SET (`strata launch --set`). Strata keeps them in the saved preset, so removing one here does not clear it from dataDir.";
+                };
               };
             }
           )
@@ -62,7 +68,7 @@ in
         description = ''
           Models offered by the session, one unit each; the first is the default (the session starts it after
           ten seconds, the wake gateway starts it). A string is a MODEL of Strata's default family (no FAMILY
-          is passed; unit `strata-headless-<model>`). `{ family; model; }` also passes FAMILY; its id
+          is passed; unit `strata-headless-<model>`). `{ family; model; settings; }` also passes FAMILY (and STRATA_SET); its id
           `<family>-<model>` names the unit, the preset and the choice in `strata-headless start`.
         '';
       };

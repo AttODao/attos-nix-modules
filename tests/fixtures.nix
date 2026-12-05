@@ -116,6 +116,7 @@ let
         {
           family = "qwen4-35b-a3b";
           model = "Compact";
+          settings = [ "vram-reserve=2048" ];
         }
       ];
     };
