@@ -21,7 +21,7 @@ import (
 	"unsafe"
 )
 
-const version = "0.2.0"
+const version = "0.3.0"
 
 const defaultConfigPath = "/etc/heavy/config.json"
 
@@ -47,6 +47,8 @@ type config struct {
 	Remotes        []remote `json:"remotes"`
 	RemoteDir      string   `json:"remoteDir"`
 	Excludes       []string `json:"excludes"`
+	// PruneAfterDays is the default age for `heavy prune`; 0 disables it.
+	PruneAfterDays int `json:"pruneAfterDays"`
 }
 
 func defaultConfig() config {
@@ -58,6 +60,7 @@ func defaultConfig() config {
 		OOMScoreAdjust: 1000,
 		RemoteDir:      ".cache/heavy",
 		Excludes:       []string{".git", "target", "result", "node_modules", ".direnv", ".devenv"},
+		PruneAfterDays: 14,
 	}
 }
 
@@ -654,6 +657,7 @@ usage:
             [--env NAME=VALUE]... -- COMMAND [ARGS...]
   heavy status [--json]
   heavy hosts
+  heavy prune [--days N] [-n]
   heavy --version | help
 
 run modes:
@@ -664,8 +668,14 @@ run modes:
                     ~/.cache/heavy/<host>/<path> on NAME and run there under its lock
 HEAVY_HOST=local or HEAVY_HOST=NAME selects the mode when no flag is given.
 
-Remote runs suit checks, evaluations and tests; build outputs stay on the remote.
-Use --local when the command must produce files here.
+Remote runs suit checks, evaluations and tests; build outputs stay on the remote
+until the next run from the same directory replaces the copy. Use --local when the
+command must produce files here.
+
+prune: on a host that receives remote runs, delete the calling user's copies in
+~/.cache/heavy/<host>/ that no run has used for N days (by the directory's ctime;
+default pruneAfterDays from the configuration). The copy of the running job is
+kept. -n only lists. Symlinks are never followed.
 
 A host refuses jobs while its pause file exists (see attos-jobs pause); run --auto then
 skips it, and status --json exits 75.
@@ -696,6 +706,8 @@ func main() {
 		os.Exit(cmdStatus(c, args[1:]))
 	case "hosts":
 		os.Exit(cmdHosts(c))
+	case "prune":
+		os.Exit(cmdPrune(c, args[1:]))
 	case "--version", "version":
 		fmt.Println("heavy " + version)
 	case "help", "--help", "-h":

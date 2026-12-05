@@ -204,7 +204,7 @@ importをenableから組み立てず、設定を条件付きで適用する。`m
 | public-services（公開サーバー） | NixOS、Paseo・CC PocketはHM | サービス別。下記と[公開サービスAPI](https://git.attodao.cc/AttODao/attos-nix-modules/wiki/module-public-services)を参照 |
 | traefik | NixOS | —（native `services.traefik`） |
 | docker / dns / cloudflare-ddns / cloudflare-public-cnames / openssh | NixOS | — |
-| heavy | NixOS | —（`heavy run -- <command>`: host単位の直列化・MemoryHigh/MemoryMax付きscope・oom_score_adj 1000。`remotes`の最初に届くhostへ作業dirを写して実行。独自option `memoryHigh`・`memoryMax`・`remotes`。remote側にもmoduleが要る） |
+| heavy | NixOS | —（`heavy run -- <command>`: host単位の直列化・MemoryHigh/MemoryMax付きscope・oom_score_adj 1000。`remotes`の最初に届くhostへ作業dirを写して実行。独自option `memoryHigh`・`memoryMax`・`remotes`・`pruneAfterDays`。remote側にもmoduleが要る。受け側で写しを`pruneAfterDays`日（既定14、0で無効）使われなければ日次のuser timer `heavy-prune`が消す） |
 | shutdown-hold | NixOS | — |
 | attos-jobs | NixOS（`noctalia.enable`でHMのNoctalia設定にも） | —（他hostが動かす作業の一覧・停止・受付停止。root agent・status file・group制限のsocket。heavy・Docker・Strataが有効ならその情報も使う） |
 | ytdl-sub | NixOS | —（native `services.ytdl-sub.instances`）。HMユーザーなしでも利用可能 |
