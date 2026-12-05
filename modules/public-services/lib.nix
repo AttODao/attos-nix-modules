@@ -4,6 +4,7 @@ let
   # Services whose HTTP upstream the consumer supplies as backendUrl; the owner publishes it there.
   httpServices = [
     "attic"
+    "attotube"
     "forgejo"
     "headscale"
     "hypermonitor"

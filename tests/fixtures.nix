@@ -20,6 +20,10 @@ let
       dataDir = "/srv/attic";
       environmentFile = "/run/secrets/atticd.env";
     };
+    attotube = {
+      backendUrl = "http://127.0.0.1:8660";
+      saveRoot = "/srv/attotube";
+    };
     attos-hoyo-dashboard = {
       backendUrl = "http://127.0.0.1:8082";
       dataDir = "/srv/attos-hoyo-dashboard";
