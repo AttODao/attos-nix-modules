@@ -73,14 +73,6 @@ let
     cp ${configToml} "$out"
   '';
 
-  # The socket inherits the directory's group (setgid), so members of controlSocketGroup can
-  # connect to it (0660) while the service keeps its own primary group.
-  socketDirSetup = pkgs.writeShellScript "attotube-control-dir" ''
-    set -eu
-    ${pkgs.coreutils}/bin/chgrp ${lib.escapeShellArg cfg.controlSocketGroup} ${socketDir}
-    ${pkgs.coreutils}/bin/chmod 2750 ${socketDir}
-  '';
-
   # The same sandbox as the ytdl-sub units. No MemoryDenyWriteExecute: deno's JIT.
   hardening = {
     User = cfg.user;
@@ -200,35 +192,38 @@ in
         environment.etc."attotube/config.toml".source = configFile;
 
         systemd.tmpfiles.settings."10-attotube" =
-          lib.genAttrs ([ saveRoot ] ++ map (name: "${saveRoot}/${name}") cfg.libraryFolders)
-            (_: {
-              d = {
-                mode = "0755";
-                inherit (cfg) user group;
-              };
-            });
+          lib.genAttrs ([ saveRoot ] ++ map (name: "${saveRoot}/${name}") cfg.libraryFolders) (_: {
+            d = {
+              mode = "0755";
+              inherit (cfg) user group;
+            };
+          })
+          # The socket inherits the directory's group (setgid), so members of controlSocketGroup
+          # can connect to it (0660) while the service keeps its own primary group. Not a
+          # RuntimeDirectory: systemd resets that directory's owner and mode before every Exec*
+          # command, which undid an ExecStartPre chgrp/chmod.
+          // lib.optionalAttrs (cfg.controlSocketGroup != null) {
+            ${socketDir}.d = {
+              mode = "2750";
+              inherit (cfg) user;
+              group = cfg.controlSocketGroup;
+            };
+          };
 
         systemd.services.attotube = ps.afterNetworkOnline // {
           description = "AttOTube video downloader";
           wantedBy = [ "multi-user.target" ];
           environment.RUST_LOG = lib.mkDefault "info";
           unitConfig.RequiresMountsFor = [ saveRoot ];
-          serviceConfig =
-            hardening
-            // {
-              ExecStart = "${pkg}/bin/attotube serve --config ${configFile}";
-              ReadWritePaths = [ saveRoot ];
-              LoadCredential = lib.optional (
-                cfg.jellyfinApiKeyFile != null
-              ) "jellyfin-api-key:${cfg.jellyfinApiKeyFile}";
-              Restart = "always";
-              RestartSec = 5;
-            }
-            // lib.optionalAttrs (cfg.controlSocketGroup != null) {
-              RuntimeDirectory = "attotube";
-              RuntimeDirectoryMode = "0750";
-              ExecStartPre = "+${socketDirSetup}";
-            };
+          serviceConfig = hardening // {
+            ExecStart = "${pkg}/bin/attotube serve --config ${configFile}";
+            ReadWritePaths = [ saveRoot ] ++ lib.optional (cfg.controlSocketGroup != null) socketDir;
+            LoadCredential = lib.optional (
+              cfg.jellyfinApiKeyFile != null
+            ) "jellyfin-api-key:${cfg.jellyfinApiKeyFile}";
+            Restart = "always";
+            RestartSec = 5;
+          };
         };
 
         networking.firewall = ps.backendFirewall config s [ ];

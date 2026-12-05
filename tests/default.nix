@@ -399,8 +399,19 @@ let
     assert expect (
       main.User == "media"
       && main.Group == "users"
-      && main.ReadWritePaths == [ "/srv/media/attotube" ]
-      && main.RuntimeDirectory == "attotube"
+      &&
+        main.ReadWritePaths == [
+          "/srv/media/attotube"
+          "/run/attotube"
+        ]
+      && !(main ? RuntimeDirectory)
+      && !(main ? ExecStartPre)
+      && (
+        let
+          d = c.systemd.tmpfiles.settings."10-attotube"."/run/attotube".d;
+        in
+        d.mode == "2750" && d.user == "media" && d.group == "operators"
+      )
       && main.LoadCredential == [ "jellyfin-api-key:/run/secrets/jellyfin-api-key" ]
       && !(c.users.users ? attotube)
       && !(c.users.groups ? attotube)
