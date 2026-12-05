@@ -61,7 +61,7 @@ in
 
         attos-hoyo-dashboard = {
           # Update version and registry index digest together after release review.
-          image = lib.mkDefault "git.attodao.cc/attodao/attoshoyodashboard:2.4.0@sha256:728babf19ee195adab826adf639d5fc25775e71aca3f747bbfcb7ed0b0a15530";
+          image = lib.mkDefault "git.attodao.cc/attodao/attoshoyodashboard:2.5.0@sha256:4ace2a162cbed132f423737dc58fb4ca6d1f717f0ffc80ae35344393a50f7768";
           ports = lib.mkDefault (ps.publish s 8082 8080);
           environmentFiles = lib.mkDefault (
             [ environmentFile ]
