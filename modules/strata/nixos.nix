@@ -8,6 +8,7 @@
 }:
 let
   s = ps.select config "strata";
+  m = import ./lib.nix { inherit lib; };
 in
 {
   config = lib.mkIf s.enabled (
@@ -20,9 +21,9 @@ in
       controlConfig = pkgs.writeText "strata-wake-control.json" (
         builtins.toJSON {
           listen = "${builtins.head controlEndpoint}:${builtins.elemAt controlEndpoint 1}";
-          units = map (model: {
-            inherit model;
-            unit = "${name model}.service";
+          units = map (entry: {
+            model = m.id entry;
+            unit = "${name entry}.service";
           }) cfg.models;
           inherit healthUrl;
           systemctl = "${pkgs.systemd}/bin/systemctl";
@@ -38,11 +39,11 @@ in
       keyFile = ps.require "strata" "apiKeyFile" cfg.apiKeyFile;
       flavor = ps.require "strata" "flavor" cfg.flavor;
       images = {
-        rocm-gfx110x = "ghcr.io/niko1221/strata:0.2.24-rocm-gfx110x@sha256:4a2814a8e544a37e1ee81a1411664cb2e3aabbfc8be30adbda37a00bdc2b1d86";
-        rocm-gfx120x = "ghcr.io/niko1221/strata:0.2.24-rocm-gfx120x@sha256:61f1d26577dde1bc3a3ea8757b6340ea19e4e47ac48c35fed3785a5d72dd8bb9";
-        rocm-gfx1151 = "ghcr.io/niko1221/strata:0.2.24-rocm-gfx1151@sha256:9f2aa261a9f2e48731bae2afc4bb41c221ea6d5751632d2a69c907139d792b50";
+        rocm-gfx110x = "ghcr.io/niko1221/strata:0.2.27-rocm-gfx110x@sha256:2a58576af543be545715604c6c59e1d67262408a465008490aee84eea0f23e8d";
+        rocm-gfx120x = "ghcr.io/niko1221/strata:0.2.27-rocm-gfx120x@sha256:51da56366c98eab27ef6163a0f817b8a0e77cf07fefccf0525129f735712572f";
+        rocm-gfx1151 = "ghcr.io/niko1221/strata:0.2.27-rocm-gfx1151@sha256:9c0d72936409d92d8f679aa90c8a5e79c66639fa33a329cc0abaf536bfa975b0";
       };
-      name = model: "strata-headless-${lib.toLower (lib.replaceStrings [ "_" "." ] [ "-" "-" ] model)}";
+      name = m.unitName;
       names = map name cfg.models;
       units = map (n: "${n}.service") names;
       endpoint = ps.listen s 8080;
@@ -55,10 +56,10 @@ in
           setterm = "${pkgs.util-linux}/bin/setterm";
           endpoint = ps.url s 8080;
           inherit healthUrl;
-          models = map (model: {
-            inherit model;
-            unit = "${name model}.service";
-            log = "/run/${name model}/console.log";
+          models = map (entry: {
+            model = m.id entry;
+            unit = "${name entry}.service";
+            log = "/run/${name entry}/console.log";
           }) cfg.models;
         };
       };
@@ -69,9 +70,10 @@ in
       '';
       q = lib.escapeShellArg;
       services = lib.imap0 (
-        index: model:
+        index: entry:
         let
-          n = name model;
+          n = name entry;
+          family = m.family entry;
           runtime = "/run/${n}";
           prepare = pkgs.writeShellScript "${n}-prepare" ''
             set -euo pipefail
@@ -92,7 +94,8 @@ in
               --group-add "$(${gid} video)" --group-add "$(${gid} render)" \
               --ulimit memlock=-1:-1 --shm-size 2g --stop-timeout 120 \
               --env-file ${q "${runtime}/secret/environment"} \
-              --env ${q "MODEL=${model}"} --env ${q "PRESET=headless-${lib.toLower model}"} --env PORT=8080 \
+              --env ${q "MODEL=${m.model entry}"} --env ${q "PRESET=headless-${lib.toLower (m.id entry)}"} --env PORT=8080 \
+              ${lib.optionalString (family != null) "--env ${q "FAMILY=${family}"} "}\
               ${lib.optionalString (cfg.context != null) "--env ${q "CONTEXT=${cfg.context}"} "}\
               ${lib.concatMapStringsSep " " (port: "--publish ${q port}") (ps.publish s 8080 8080)} \
               --volume ${q "${root}:/data"} ${q images.${flavor}}
@@ -105,7 +108,7 @@ in
           lib.mkMerge [
             ps.afterNetworkOnline
             {
-              description = "Strata API (${model}), on demand";
+              description = "Strata API (${m.id entry}), on demand";
               # Ordering every pair makes Conflicts wait for the old container to release VRAM.
               after = [ "docker.service" ] ++ lib.take index units;
               wants = [ "docker.service" ];

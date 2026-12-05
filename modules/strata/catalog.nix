@@ -5,7 +5,7 @@
   modules.service-catalog.kinds.strata =
     { cfg, ... }:
     let
-      name = model: "strata-headless-${lib.toLower (lib.replaceStrings [ "_" "." ] [ "-" "-" ] model)}";
+      m = import ./lib.nix { inherit lib; };
     in
     {
       title = "Strata";
@@ -15,10 +15,10 @@
         "restart"
       ];
       probe = "/health";
-      variants = map (model: {
-        id = lib.toLower model;
-        label = lib.toLower model;
-        unit = "${name model}.service";
+      variants = map (entry: {
+        id = lib.toLower (m.id entry);
+        label = lib.toLower (m.id entry);
+        unit = "${m.unitName entry}.service";
       }) cfg.models;
     };
 }
