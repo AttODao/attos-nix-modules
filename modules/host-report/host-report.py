@@ -460,8 +460,19 @@ def collect(cfg, state):
                  'value': int(line.split()[-1])}
                 for line in stats.splitlines() if line.split()[-1].isdigit()]})
     report['smart'] = []
-    devices = attempt('smart scan', lambda: command_json([
-        'smartctl', '--scan', '--json']).get('devices', []), [])
+
+    def smart_scan():
+        # --scan-open opens each device, so ATA disks behind libata come back
+        # as `-d sat` (plain --scan says `-d scsi`, which reads no ATA SMART).
+        # A device whose open fails is still listed (`open_error`, scanned
+        # type kept) and reported below; a non-zero exit is not fatal as long
+        # as smartctl printed its device list.
+        data = command_json(['smartctl', '--scan-open', '--json'],
+                            allowed=tuple(range(256)))
+        if 'devices' not in data:
+            raise ValueError('smartctl --scan-open printed no device list')
+        return data['devices']
+    devices = attempt('smart scan', smart_scan, [])
     for device in devices:
         def health():
             data = command_json(['smartctl', '--json', '-H', '-A', '-i', '-d',
