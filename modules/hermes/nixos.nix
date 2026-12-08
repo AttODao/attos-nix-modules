@@ -107,6 +107,17 @@ in
             pkgs.ripgrep
             pkgs.ffmpeg-headless
           ];
+          # upstreamのunitは`hermes gateway`で起動し、Hermesのclient（Kanban worker、cron、
+          # chat）が停止中に自動起動したunit外のgatewayがあると、それに任せて終了し続ける。
+          # clientは`hermes-gateway.service`という名前のunitしか探さないため、このunitを
+          # 見つけられない。`run --replace`でunit外のgatewayを引き継ぐ（upstreamの
+          # `gateway install`のunitとcontainer modeと同じ。container modeは自分で付ける）。
+          extraArgs = lib.mkIf (!native.container.enable) (
+            lib.mkBefore [
+              "run"
+              "--replace"
+            ]
+          );
         };
 
         systemd.services.hermes-agent = lib.mkMerge [
