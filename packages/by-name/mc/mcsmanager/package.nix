@@ -8,10 +8,10 @@
 }:
 stdenvNoCC.mkDerivation rec {
   pname = "mcsmanager";
-  version = "10.22.1";
+  version = "10.22.2";
   src = fetchurl {
     url = "https://github.com/MCSManager/MCSManager/releases/download/v${version}/mcsmanager_linux_release.tar.gz";
-    hash = "sha256-YVEzzpuNntyj8nGllLiGbXGwAaiYYQl0yW3EzAXUizQ=";
+    hash = "sha256-+qj+YXVZ2J0yfARo1ixv3KH/HS9bKXBSGfN7DwmKs0k=";
   };
   # The official release app.js bundles dependencies and languages; install.sh
   # explicitly requires no npm installation. No mutable npm downloads are needed.

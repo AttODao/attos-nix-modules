@@ -14,21 +14,21 @@ let
 in
 buildNpmPackage (finalAttrs: {
   pname = "ccpocket-bridge";
-  version = "1.129.0";
+  version = "1.133.0";
 
   # The monorepo tags each app separately; the bridge releases are bridge/v<version>.
   src = fetchFromGitHub {
     owner = "K9i-0";
     repo = "ccpocket";
     tag = "bridge/v${finalAttrs.version}";
-    hash = "sha256-8QSIu7vHfLhi8EVD9pX8TPWniOFqqKcgr4c7SsrvWTE=";
+    hash = "sha256-Op7Tbm9Rw1W54JEaclDyqdjM3bpBSDgzAxjq+aiwO1Q=";
   };
 
   nodejs = nodejs_22;
 
   # Unchanged upstream root lockfile; NPM_FETCHER_VERSION=2 keeps workspace metadata.
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-x+EfIuxVYbkQvkqqDDRMfVhJwU9M1vv/K3km0aOJg88=";
+  npmDepsHash = "sha256-cRmC6NGY1DJZUuFTr97oHqKwNbBjzTPsIOe9fho3vQ0=";
   npmWorkspace = "packages/bridge";
 
   nativeBuildInputs = [
