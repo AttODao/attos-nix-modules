@@ -29,11 +29,12 @@ let
     callPackage "${src}/nix/pm-packages.nix" { patchelf = patchelfFixed; }
   );
   hermesNpmLib = callPackage "${src}/nix/lib.nix" { inherit pmPackages; };
-  # icon生成はPillowとresvg-pyだけを使う。
+  # icon生成はPillow、resvg-py、defusedxml（v1.0.0からSVGの解析に使う）だけを使う。
   generatedIcons = callPackage "${src}/nix/icons.nix" {
     venv = python3.withPackages (ps: [
       ps.pillow
       ps.resvg-py
+      ps.defusedxml
     ]);
   };
   # payload = "light": runtimeを持たないremote専用artifact。
