@@ -33,6 +33,9 @@ usage: attos-ci COMMAND [ARGS]
   pr BRANCH TITLE          commit the work tree to BRANCH and open or update its pull request
                            (with ATTOS_CI_COMMIT_ONLY: commit only, the body as the commit message body; no push, no token)
   cache-push               push the flake input sources in the store to the binary cache (needs ATTIC_TOKEN, ATTIC_ENDPOINT, ATTIC_CACHE)
+  cache-closure [--min-memory GIB] INSTALLABLE...
+                           build INSTALLABLEs of the flake here and push their closures to the binary cache
+                           (fails below GIB of job memory; without ATTIC_TOKEN it only builds)
 USAGE
   exit 2
 }
@@ -572,18 +575,26 @@ pr() {
 # Settings: ATTIC_ENDPOINT, ATTIC_CACHE (workflow env) and the secret ATTIC_TOKEN (push access to
 # that cache). Without the token it does nothing; a failed push only warns, the cache is an
 # optimisation.
+# Writes an attic client configuration for ATTIC_ENDPOINT into a new temporary directory (used as
+# XDG_CONFIG_HOME) and prints that directory. The token goes into a file the client reads
+# (token-file), never into argv or the config.
+attic_config() {
+  : "${ATTIC_ENDPOINT:?ATTIC_ENDPOINT is not set}" "${ATTIC_CACHE:?ATTIC_CACHE is not set}"
+  local dir
+  dir=$(mktemp -d)
+  mkdir -p "$dir/attic"
+  printf '%s' "$ATTIC_TOKEN" >"$dir/token"
+  printf 'default-server = "ci"\n[servers.ci]\nendpoint = "%s"\ntoken-file = "%s"\n' "$ATTIC_ENDPOINT" "$dir/token" >"$dir/attic/config.toml"
+  printf '%s\n' "$dir"
+}
+
 cache_push() {
   if [ -z "${ATTIC_TOKEN:-}" ]; then
     echo "::notice::ATTIC_TOKEN is not set; nothing pushed to the binary cache"
     return 0
   fi
-  : "${ATTIC_ENDPOINT:?ATTIC_ENDPOINT is not set}" "${ATTIC_CACHE:?ATTIC_CACHE is not set}"
   local dir paths
-  dir=$(mktemp -d)
-  # The token goes into a file the client reads (token-file), never into argv or the config.
-  mkdir -p "$dir/attic"
-  printf '%s' "$ATTIC_TOKEN" >"$dir/token"
-  printf 'default-server = "ci"\n[servers.ci]\nendpoint = "%s"\ntoken-file = "%s"\n' "$ATTIC_ENDPOINT" "$dir/token" >"$dir/attic/config.toml"
+  dir=$(attic_config)
   # Nix fetches flake inputs into its Git cache and copies a source into the store only when
   # evaluation needs it, so the store does not hold every input: `nix flake archive` copies all
   # inputs of this flake (recursively) into the store first. The other `*-source` paths come from
@@ -603,6 +614,54 @@ cache_push() {
   rm -rf -- "$dir"
 }
 
+# Builds INSTALLABLEs of the flake in the current directory and pushes their closures to the binary
+# cache, so that hosts too small to build them (attofort runs out of memory in the Hermes webapp's
+# vite build) substitute them instead. attic skips paths signed by the cache's upstream
+# (cache.nixos.org), so only our own builds are uploaded. --min-memory GIB refuses to build when
+# the job may use less memory than that (the container's cgroup memory.max, or MemTotal without a
+# limit): the job then fails, to be re-run when a large runner is online, instead of building on a
+# small host. Without ATTIC_TOKEN it only builds. Unlike cache-push, a failed push fails the job:
+# pushing is its purpose.
+cache_closure() {
+  local min=0 limit dir out
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --min-memory)
+        [[ ${2:-} =~ ^[0-9]+$ ]] || usage
+        min=$2
+        shift 2
+        ;;
+      -*) usage ;;
+      *) break ;;
+    esac
+  done
+  [ $# -gt 0 ] || usage
+  limit=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo max)
+  if ! [[ $limit =~ ^[0-9]+$ ]]; then
+    limit=$(($(awk '/^MemTotal:/ { print $2 }' /proc/meminfo) * 1024))
+  fi
+  echo "memory available to this job: $((limit / 1048576)) MiB"
+  if [ "$limit" -lt $((min * 1073741824)) ]; then
+    echo "::error::this job may use $((limit / 1048576)) MiB, less than the $min GiB needed to build $*; re-run it when a larger runner is online"
+    return 1
+  fi
+  out=$(nix build --no-link --print-out-paths "$@")
+  printf '%s\n' "$out"
+  if [ -z "${ATTIC_TOKEN:-}" ]; then
+    echo "::notice::ATTIC_TOKEN is not set; built only, nothing pushed to the binary cache"
+    return 0
+  fi
+  dir=$(attic_config)
+  echo "pushing the closures of $(wc -l <<<"$out") paths to $ATTIC_CACHE"
+  # shellcheck disable=SC2086 # one store path per word.
+  if ! XDG_CONFIG_HOME=$dir attic push "$ATTIC_CACHE" $out; then
+    rm -rf -- "$dir"
+    echo "::error::pushing the closures to the binary cache failed"
+    return 1
+  fi
+  rm -rf -- "$dir"
+}
+
 
 [ $# -gt 0 ] || usage
 command=$1
@@ -616,5 +675,6 @@ case "$command" in
   docs) docs "$@" ;;
   pr) pr "$@" ;;
   cache-push) cache_push ;;
+  cache-closure) cache_closure "$@" ;;
   *) usage ;;
 esac
