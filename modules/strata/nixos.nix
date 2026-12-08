@@ -39,9 +39,9 @@ in
       keyFile = ps.require "strata" "apiKeyFile" cfg.apiKeyFile;
       flavor = ps.require "strata" "flavor" cfg.flavor;
       images = {
-        rocm-gfx110x = "ghcr.io/niko1221/strata:0.2.27-rocm-gfx110x@sha256:2a58576af543be545715604c6c59e1d67262408a465008490aee84eea0f23e8d";
-        rocm-gfx120x = "ghcr.io/niko1221/strata:0.2.27-rocm-gfx120x@sha256:51da56366c98eab27ef6163a0f817b8a0e77cf07fefccf0525129f735712572f";
-        rocm-gfx1151 = "ghcr.io/niko1221/strata:0.2.27-rocm-gfx1151@sha256:9c0d72936409d92d8f679aa90c8a5e79c66639fa33a329cc0abaf536bfa975b0";
+        rocm-gfx110x = "ghcr.io/niko1221/strata:0.2.29-rocm-gfx110x@sha256:a167e343a7e5ff25dd9f74f4101c3a57b277893fc13ffb95a2bb0f1fb8e6ed8e";
+        rocm-gfx120x = "ghcr.io/niko1221/strata:0.2.29-rocm-gfx120x@sha256:489338ffb89259109651d17ba78b6221994b4db1f4dac366460fc92f3636c151";
+        rocm-gfx1151 = "ghcr.io/niko1221/strata:0.2.29-rocm-gfx1151@sha256:99fa7f82142717f057c1640b06d9e8425eff94e45d81d1d86b3cfa9e716054c9";
       };
       name = m.unitName;
       names = map name cfg.models;
