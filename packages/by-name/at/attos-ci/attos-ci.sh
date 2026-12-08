@@ -16,17 +16,10 @@ auth_git() {
   fi
 }
 
-# substitute FILE EXPECTED SED_SCRIPT: apply the substitution and fail unless EXPECTED (fixed string) is now in FILE.
-substitute() {
-  local file=$1 expected=$2
-  sed -i -E "$3" "$file"
-  grep -qF -- "$expected" "$file" || { echo "::error::$file: substitution did not apply ($expected)" >&2; exit 1; }
-}
-
 usage() {
   cat >&2 <<'USAGE'
 usage: attos-ci COMMAND [ARGS]
-  update-shared            bump attos-nix-modules inputs: hermes pin in flake.nix, flake.lock (HM follows master)
+  update-shared            bump attos-nix-modules inputs in flake.lock (HM follows master; tag-pinned inputs keep their tag)
   update-packages          nix-update every versioned custom package and registry-based Strata API images, update-nix-fetchgit the Pi and skill sources,
                            then build every package whose derivation changed (a failed build reverts that bump)
   check-flake              evaluate every checks.x86_64-linux drvPath (one nix process each) and the packages output
@@ -44,12 +37,9 @@ USAGE
   exit 2
 }
 
+# Tag-pinned inputs (hermes-agent, scarlett-driver) keep their tag here: Hermes' nix-update-pr
+# bumps each in its own update/tag-<input> pull request, verified before the merge.
 update_shared() {
-  local tag
-  # Releases only: skip calendar (v2026.x), rc and +canary tags.
-  tag=$(git ls-remote --tags --refs https://github.com/NousResearch/hermes-agent 'v*' | sed 's|.*refs/tags/||' | grep -E '^v[0-9]{1,3}\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
-  [ -n "$tag" ] || { echo "::error::could not resolve a hermes-agent release tag" >&2; exit 1; }
-  substitute flake.nix "github:NousResearch/hermes-agent/$tag" "s|(github:NousResearch/hermes-agent/)v[0-9.]+|\1$tag|"
   nix flake update
 }
 
