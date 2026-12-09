@@ -12,7 +12,8 @@
 }:
 let
   src = hermes-agent-src;
-  # Release tag of the hermes-agent flake input (packages/default.nix reads it from flake.lock).
+  # Version of the hermes-agent flake input (packages/default.nix reads it from the
+  # upstream root package.json).
   inherit (hermes-agent-src) version;
   # Upstream lib.nix builds with the node and pnpm pinned in pm/lock.json, as
   # upstream nix/packages.nix does. The pnpmDeps fixed-output hash

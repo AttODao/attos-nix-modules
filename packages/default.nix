@@ -18,14 +18,13 @@ let
         lib.nameValuePair name file
     ) (dirs ./by-name/${shard})
   ) (dirs ./by-name);
-  # root直下にpackage.nixを持つ外部source input（flake = false）。version・revisionはflake.nix / flake.lockだけが持つ。
-  lock = lib.importJSON ../flake.lock;
-  lockedInput = name: lock.nodes.${lock.nodes.${lock.root}.inputs.${name}};
+  # root直下にpackage.nixを持つ外部source input（flake = false）。revisionはflake.lockだけが持つ。
   external = self: {
     scarlett-driver = self.callPackage "${inputs.scarlett-driver}/package.nix" { };
-    # flake inputのsource（outPath・rev・lastModified）と、flake.nixのrelease tag（lockのoriginal.ref）から取ったversion。
+    # flake inputのsource（outPath・rev・lastModified）と、upstreamのroot package.jsonのversion
+    # （release時に上がる。inputのsourceを読むだけでIFDではない）。
     hermes-agent-src = inputs.hermes-agent // {
-      version = lib.removePrefix "v" (lockedInput "hermes-agent").original.ref;
+      inherit (lib.importJSON "${inputs.hermes-agent}/package.json") version;
     };
   };
   collisions = lib.intersectLists (map (entry: entry.name) byName) (lib.attrNames (external null));
