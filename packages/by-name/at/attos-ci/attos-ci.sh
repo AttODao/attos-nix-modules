@@ -150,7 +150,7 @@ sync_strata_images() {
 }
 
 update_packages() {
-  local pkg version failed=() before after packages=(pi context-mode paseo pi-mermaid-studio atcoder-cli atcoder-aclogin mcsmanager pipeasio open-deck-desktop ccpocket-bridge attos-mouse attos-deck hypermonitor attotube)
+  local pkg version failed=() before after packages=(pi context-mode paseo pi-mermaid-studio atcoder-cli atcoder-aclogin mcsmanager pipeasio open-deck-desktop ccpocket-bridge attos-mouse attos-deck hypermonitor attotube floorp-bin-unwrapped)
   local strata_before strata_after drvs_before drvs_after old new pre log built=() build_failed=()
   local -A bumped_paths=()
   strata_before=$(strata_image_version)
