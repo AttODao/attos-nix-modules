@@ -241,13 +241,8 @@ rec {
     let
       local = lib.filter (entry: isLocal config entry.cfg) (entries config service);
       first = if local == [ ] then null else builtins.head local;
-      # SSH is endpoint metadata for openssh; Paseo already has a public-to-global bridge.
-      standalone =
-        !lib.elem service [
-          "ssh"
-          "paseo"
-        ]
-        && (config.modules.${service}.enable or false);
+      # SSH is endpoint metadata for openssh, not a standalone module.
+      standalone = service != "ssh" && (config.modules.${service}.enable or false);
     in
     {
       inherit standalone service;
