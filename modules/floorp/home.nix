@@ -2,6 +2,7 @@
   osConfig,
   lib,
   pkgs,
+  attopkgs,
   ...
 }:
 let
@@ -11,9 +12,11 @@ in
   config = lib.mkIf cfg.enable {
     programs.floorp = {
       enable = true;
+      # nixpkgsがfloorp-binを外したため、attopkgsのrelease binaryをhostのwrapFirefoxで包む。
       # Floorp の policy が拒否する設定は autoconfig の既定値で渡す。
       package = lib.mkDefault (
-        pkgs.floorp-bin.override {
+        pkgs.wrapFirefox attopkgs.floorp-bin-unwrapped {
+          pname = "floorp-bin";
           extraPrefs = lib.concatStringsSep "\n" (
             lib.mapAttrsToList (
               name: value: "defaultPref(${builtins.toJSON name}, ${builtins.toJSON value});"

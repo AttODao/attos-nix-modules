@@ -112,16 +112,6 @@ let
       default = null;
       description = "Group allowed to use the control socket /run/attotube/control.sock (`attotube ctl --config /etc/attotube/config.toml`: status, add, check, queue, refresh); null creates no socket. The group must exist.";
     };
-    migrateFrom = ps.pathOption "ytdl-sub output root (with YouTube/ and Twitch/) to move into AttOTube: creates attotube-migrate-dry-run.service and attotube-migrate.service, started by hand only. It must be on the same file system as saveRoot; the units may write their common parent directory.";
-    migrateCookieFile = ps.pathOption "Runtime YouTube cookie file imported by the migration units (LoadCredential); needs migrateFrom.";
-    migrateSubscriptions = mkOption {
-      type = types.attrsOf url;
-      default = { };
-      example = {
-        "My Playlist" = "https://www.youtube.com/playlist?list=PL0000000000";
-      };
-      description = "Subscriptions the migration creates, by ytdl-sub folder name (`--subscription <folder>=<url>`); needs migrateFrom. YouTube channels must be given as /channel/UC… URLs.";
-    };
   };
 in
 {
@@ -145,17 +135,6 @@ in
       {
         assertion = lib.allUnique cfg.libraryFolders;
         message = "attotube.libraryFolders must not repeat a name.";
-      }
-      {
-        assertion =
-          cfg.migrateFrom != null || (cfg.migrateCookieFile == null && cfg.migrateSubscriptions == { });
-        message = "attotube.migrateCookieFile and migrateSubscriptions need migrateFrom.";
-      }
-      {
-        assertion = lib.all (name: builtins.match "[^=[:cntrl:]]+" name != null) (
-          lib.attrNames cfg.migrateSubscriptions
-        );
-        message = "attotube.migrateSubscriptions: folder names cannot contain '=' or control characters.";
       }
       {
         assertion = cfg.controlSocketGroup == null || config.users.groups ? ${cfg.controlSocketGroup};

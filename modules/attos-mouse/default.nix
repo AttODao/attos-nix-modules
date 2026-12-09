@@ -18,11 +18,5 @@
 
   config = lib.mkIf config.modules.attos-mouse.enable {
     home-manager.sharedModules = [ ./home.nix ];
-    assertions = [
-      {
-        assertion = !config.modules.solaar.enable;
-        message = "modules.attos-mouse and modules.solaar are exclusive: both divert the same mouse buttons.";
-      }
-    ];
   };
 }

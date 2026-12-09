@@ -20,7 +20,6 @@ let
   ) (dirs ./by-name);
   # root直下にpackage.nixを持つ外部source input（flake = false）。revisionはflake.lockだけが持つ。
   external = self: {
-    claude-code = self.callPackage "${inputs.claude-code-nix}/package.nix" { };
     scarlett-driver = self.callPackage "${inputs.scarlett-driver}/package.nix" { };
     # flake inputのsource（outPath・rev・lastModified）と、upstreamのroot package.jsonのversion
     # （release時に上がる。inputのsourceを読むだけでIFDではない）。

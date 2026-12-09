@@ -4,7 +4,6 @@
   pkgs,
   ps,
   attopkgs,
-  utils,
   ...
 }:
 let
@@ -73,7 +72,7 @@ let
     cp ${configToml} "$out"
   '';
 
-  # The same sandbox as the ytdl-sub units. No MemoryDenyWriteExecute: deno's JIT.
+  # No MemoryDenyWriteExecute: deno's JIT.
   hardening = {
     User = cfg.user;
     Group = cfg.group;
@@ -107,131 +106,59 @@ let
       "AF_INET6"
     ];
   };
-
-  # --- migration from ytdl-sub (started by hand) ---------------------------------------------
-  migrateFrom = cfg.migrateFrom;
-  # rename(2) fails with EXDEV between two mount points even on one file system, and every
-  # ReadWritePaths entry is its own bind mount: the units get the common parent instead.
-  commonParent =
-    a: b:
-    let
-      split = p: lib.filter (c: c != "") (lib.splitString "/" p);
-      go =
-        xs: ys:
-        if xs != [ ] && ys != [ ] && builtins.head xs == builtins.head ys then
-          [ (builtins.head xs) ] ++ go (builtins.tail xs) (builtins.tail ys)
-        else
-          [ ];
-    in
-    "/" + lib.concatStringsSep "/" (go (split a) (split b));
-  migrateRoot = commonParent saveRoot migrateFrom;
-  migrateArgs =
-    apply:
-    utils.escapeSystemdExecArgs (
-      [
-        "${pkg}/bin/attotube"
-        "migrate-ytdl-sub"
-        "--config"
-        "${configFile}"
-        "--source"
-        migrateFrom
-      ]
-      ++ lib.concatLists (
-        lib.mapAttrsToList (name: target: [
-          "--subscription"
-          "${name}=${target}"
-        ]) cfg.migrateSubscriptions
-      )
-      ++ lib.optional apply "--apply"
-    )
-    # %d is the unit's credentials directory.
-    + lib.optionalString (cfg.migrateCookieFile != null) " --cookie-file %d/migrate-cookie";
-  migrateUnit = apply: {
-    description =
-      if apply then
-        "AttOTube: move the ytdl-sub downloads (started by hand)"
-      else
-        "AttOTube: plan the move of the ytdl-sub downloads (dry run, started by hand)";
-    environment.RUST_LOG = lib.mkDefault "info";
-    unitConfig.RequiresMountsFor = [
-      saveRoot
-      migrateFrom
-    ];
-    serviceConfig = hardening // {
-      Type = "oneshot";
-      ExecStart = migrateArgs apply;
-      ReadWritePaths = [ migrateRoot ];
-      LoadCredential = lib.optional (
-        cfg.migrateCookieFile != null
-      ) "migrate-cookie:${cfg.migrateCookieFile}";
-    };
-  };
 in
 {
-  config = lib.mkIf s.enabled (
-    lib.mkMerge [
-      {
-        assertions = lib.optional (migrateFrom != null) {
-          assertion = migrateRoot != "/" && migrateFrom != saveRoot;
-          message = "attotube.migrateFrom and saveRoot must be different directories with a common parent other than /.";
+  config = lib.mkIf s.enabled {
+    modules.attotube-settings = settings;
+
+    users.users = lib.mkIf (cfg.user == "attotube") {
+      attotube = {
+        isSystemUser = true;
+        inherit (cfg) group;
+        description = "AttOTube video downloader";
+      };
+    };
+    users.groups = lib.mkIf (cfg.group == "attotube") { attotube = { }; };
+
+    # `sudo attotube passwd --config /etc/attotube/config.toml` sets the login password.
+    environment.systemPackages = [ pkg ];
+    environment.etc."attotube/config.toml".source = configFile;
+
+    systemd.tmpfiles.settings."10-attotube" =
+      lib.genAttrs ([ saveRoot ] ++ map (name: "${saveRoot}/${name}") cfg.libraryFolders) (_: {
+        d = {
+          mode = "0755";
+          inherit (cfg) user group;
         };
-
-        modules.attotube-settings = settings;
-
-        users.users = lib.mkIf (cfg.user == "attotube") {
-          attotube = {
-            isSystemUser = true;
-            inherit (cfg) group;
-            description = "AttOTube video downloader";
-          };
-        };
-        users.groups = lib.mkIf (cfg.group == "attotube") { attotube = { }; };
-
-        # `sudo attotube passwd --config /etc/attotube/config.toml` sets the login password.
-        environment.systemPackages = [ pkg ];
-        environment.etc."attotube/config.toml".source = configFile;
-
-        systemd.tmpfiles.settings."10-attotube" =
-          lib.genAttrs ([ saveRoot ] ++ map (name: "${saveRoot}/${name}") cfg.libraryFolders) (_: {
-            d = {
-              mode = "0755";
-              inherit (cfg) user group;
-            };
-          })
-          # The socket inherits the directory's group (setgid), so members of controlSocketGroup
-          # can connect to it (0660) while the service keeps its own primary group. Not a
-          # RuntimeDirectory: systemd resets that directory's owner and mode before every Exec*
-          # command, which undid an ExecStartPre chgrp/chmod.
-          // lib.optionalAttrs (cfg.controlSocketGroup != null) {
-            ${socketDir}.d = {
-              mode = "2750";
-              inherit (cfg) user;
-              group = cfg.controlSocketGroup;
-            };
-          };
-
-        systemd.services.attotube = ps.afterNetworkOnline // {
-          description = "AttOTube video downloader";
-          wantedBy = [ "multi-user.target" ];
-          environment.RUST_LOG = lib.mkDefault "info";
-          unitConfig.RequiresMountsFor = [ saveRoot ];
-          serviceConfig = hardening // {
-            ExecStart = "${pkg}/bin/attotube serve --config ${configFile}";
-            ReadWritePaths = [ saveRoot ] ++ lib.optional (cfg.controlSocketGroup != null) socketDir;
-            LoadCredential = lib.optional (
-              cfg.jellyfinApiKeyFile != null
-            ) "jellyfin-api-key:${cfg.jellyfinApiKeyFile}";
-            Restart = "always";
-            RestartSec = 5;
-          };
-        };
-
-        networking.firewall = ps.backendFirewall config s [ ];
-      }
-      (lib.mkIf (migrateFrom != null) {
-        systemd.services.attotube-migrate-dry-run = migrateUnit false;
-        systemd.services.attotube-migrate = migrateUnit true;
       })
-    ]
-  );
+      # The socket inherits the directory's group (setgid), so members of controlSocketGroup
+      # can connect to it (0660) while the service keeps its own primary group. Not a
+      # RuntimeDirectory: systemd resets that directory's owner and mode before every Exec*
+      # command, which undid an ExecStartPre chgrp/chmod.
+      // lib.optionalAttrs (cfg.controlSocketGroup != null) {
+        ${socketDir}.d = {
+          mode = "2750";
+          inherit (cfg) user;
+          group = cfg.controlSocketGroup;
+        };
+      };
+
+    systemd.services.attotube = ps.afterNetworkOnline // {
+      description = "AttOTube video downloader";
+      wantedBy = [ "multi-user.target" ];
+      environment.RUST_LOG = lib.mkDefault "info";
+      unitConfig.RequiresMountsFor = [ saveRoot ];
+      serviceConfig = hardening // {
+        ExecStart = "${pkg}/bin/attotube serve --config ${configFile}";
+        ReadWritePaths = [ saveRoot ] ++ lib.optional (cfg.controlSocketGroup != null) socketDir;
+        LoadCredential = lib.optional (
+          cfg.jellyfinApiKeyFile != null
+        ) "jellyfin-api-key:${cfg.jellyfinApiKeyFile}";
+        Restart = "always";
+        RestartSec = 5;
+      };
+    };
+
+    networking.firewall = ps.backendFirewall config s [ ];
+  };
 }

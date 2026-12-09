@@ -14,10 +14,6 @@
       url = "github:nix-community/home-manager";
       flake = false;
     };
-    claude-code-nix = {
-      url = "github:sadjow/claude-code-nix";
-      flake = false;
-    };
     # hermes moduleが使うupstream NixOS moduleと、hermes-desktopのsource。
     # upstreamのPython環境はupstreamのlockで固定するため、nixpkgsはfollowsしない。
     # mainブランチを追う。revはflake.lockで固定し、週次更新で進める。

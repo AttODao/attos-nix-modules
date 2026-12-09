@@ -34,7 +34,7 @@ modules = [
 remoteのHEADに依存しないよう、URLの `?ref=main` は省略しない。
 
 moduleは通常package・HM・`attopkgs`ともホストの `pkgs` で構築する。
-共有flakeが固定するnixpkgsは `packages` / `legacyPackages` 出力（`nix shell attos-nix-modules#claude-code` 等）専用。
+共有flakeが固定するnixpkgsは `packages` / `legacyPackages` 出力（`nix shell attos-nix-modules#pi` 等）専用。
 利用側で重複を避ける場合は `shared.inputs.nixpkgs.follows = "nixpkgs";` を指定できる。
 unfreeが必要ならホストの `nixpkgs.config.allowUnfreePredicate` 等で許可し、全許可を導入の必須条件にしない。
 HMは共有flakeがrevision固定したraw source（`flake = false`）から読み込む。
@@ -77,7 +77,7 @@ HMは共有flakeがrevision固定したraw source（`flake = false`）から読�
 - HMの `home.stateVersion` は `mkDefault "26.05"`。既存ホストでは既存の値を上書き指定し、HM更新に連動して変更しない。
 - `attopkgs` は共有側で利用ホストの `pkgs` から構築し、NixOS / HMへ渡す。
 - 機能選択はNixOS側の `modules.*` に一本化する。standalone HMも同じ `modules.*` をHM側に書く（下記）。HM側に別のenableは持たない。
-- `modules/home-manager/home.nix` が全HMユーザーへ共通helperを `config.lib.attos.*` で供給する。`mutableXdgConfigFiles`はappが書き換える設定（Fcitx5の`config`/`profile`、Solaarの`rules.yaml`/`config.yaml`）をstore symlinkでなく未存在時だけ0600でcopyし、`graphicalAppService`はGUI常駐app（Discord・OpenCloud・Kando）の`graphical-session.target`配下user serviceを生成する。生成するserviceと`fcitx5-daemon`に`Requisite=graphical-session.target`を設定し、ログアウト後の再起動でセッション外に起動しない。
+- `modules/home-manager/home.nix` が全HMユーザーへ共通helperを `config.lib.attos.*` で供給する。`mutableXdgConfigFiles`はappが書き換える設定（Fcitx5の`config`/`profile`）をstore symlinkでなく未存在時だけ0600でcopyし、`graphicalAppService`はGUI常駐app（Discord・OpenCloud・Kando）の`graphical-session.target`配下user serviceを生成する。生成するserviceと`fcitx5-daemon`に`Requisite=graphical-session.target`を設定し、ログアウト後の再起動でセッション外に起動しない。
 
 ユーザー一覧に複数名を指定すると、固定メールアカウント・デバイス設定なども含め、
 有効な機能の共通設定が全HMユーザーへ配布される。credential、secretの配置・権限は共有しない。
@@ -164,13 +164,12 @@ importをenableから組み立てず、設定を条件付きで適用する。`m
 | zsh | NixOS + HM | Starship同梱（gruvbox-rainbow presetはrepoへコピー済み。評価はpackageを読まない） |
 | hyprland | NixOS + HM | Noctalia・Fcitx5・Foot・Yazi・userDirs（FootからFonts）。sessionは`Hyprland (uwsm-managed)`のみ |
 | greeter | NixOS | Hyprland |
-| attos-mouse | NixOS + HM | Logitech hidraw uaccess（Solaarとは排他） |
+| attos-mouse | NixOS + HM | Logitech hidraw uaccess |
 | attos-deck | NixOS | —（Stream Deck MK.2のsystem service・udev・専用group。`agent.enable`はsystemctl agentのsocket） |
 | hypermonitor | NixOS | —（公開サービス種類。HyperMonitorのserverとWeb UI、専用user。サービス一覧は`modules.service-catalog`から生成） |
 | hypermonitor-bridge | NixOS | —（HyperMonitorのbridge。朝のBrief、Kanban・cronの集計とHermesのイベントをserverのingest listenerへ送り、dashboardからの回答・カードの再開をHermesのCLIで行う） |
-| attotube | NixOS | —（公開サービス種類。AttOTubeのserverとWeb UI、yt-dlp・更新版用のPython・ffmpeg・deno。手動のytdl-subからの移行unit） |
+| attotube | NixOS | —（公開サービス種類。AttOTubeのserverとWeb UI、yt-dlp・更新版用のPython・ffmpeg・deno） |
 | hypermonitor-power | NixOS | —（HyperMonitorがagent経由でstartするsuspend・poweroffのunitと、attos-jobsの状態のhost-report横への公開） |
-| solaar | NixOS + HM | Noctalia、HM側にKando同梱 |
 | pipeasio | NixOS + HM | PipeWire・Steam（`programs.steam.package`へWINEDLLPATH付きSteamを既定値として渡す） |
 | pipewire | NixOS | rtkit・ALSA・Pulse |
 | scarlett-driver | NixOS + HM | PipeWire（Scarlett Solo 4th GenのCLI・GUIとgraphical session上の状態保存daemon） |
@@ -181,14 +180,12 @@ importをenableから組み立てず、設定を条件付きで適用する。`m
 | steam | NixOS + HM | Yazi（FootからFonts） |
 | limine | NixOS | — |
 | atcoder-go | HM | Zsh、Go・direnv・AtCoder CLI/oj/aclogin・project scaffold同梱 |
-| zed | HM | —（claude-code有効時はClaude AgentにNixのclaudeを使用） |
+| zed | HM | — |
 | discord | HM | Fcitx5 |
 | hermes-desktop | HM | —（remote専用。dashboard URLまたはSSH接続先） |
 | foot | HM | Fonts |
 | yazi | HM | Foot（FootからFonts） |
 | ssh | NixOS + HM | client: —、`server.enable`: localhost限定OpenSSH |
-| paseo | HM | Pi（claude-code有効時はClaude provider） |
-| ccpocket | HM | —（CC Pocket Bridgeのuser service。agentはユーザーprofileのclaude/codexとSDK同梱のClaude Code） |
 | hermes | NixOS | —（native systemd、sandboxは既定有効。devenv・nixを同梱） |
 | bot-screen-host | NixOS | —（Hermes Bot Screenをssh terminal backendで受けるhost用のpackage・font。`hermes.botDesktop`も同じlistを使う） |
 | karakeep | NixOS | —（native services.karakeep・Meilisearch・Chromium） |
@@ -197,25 +194,23 @@ importをenableから組み立てず、設定を条件付きで適用する。`m
 | searxng | NixOS | —（native `services.searx`） |
 | attic | NixOS | —（native `services.atticd`のNix binary cache。静的account `atticd`、`dataDir`にSQLiteとNAR chunk。公開registryでは既定`private = true`） |
 | strata | NixOS | Docker（digest固定のAMD image、greeter sessionまたはデスクトップの`strata-headless start`でon-demand起動するAPI・モデル別unit・polkit）。`wake.enable`でgateway（Traefik host）に`strata-wake-gate`、ownerに`strata-wake-control`を置き、POSTで起動（WoL）・自動起動分のidle停止。`POST /_strata-wake/wake` でStrataを起動せずownerだけを起こし、最後の呼び出しから`idleMinutes`の間は電源を切らない（他のclient、Hermes Bot Screen用）。 |
-| jellyfin | NixOS | 公開配置で`mediaDir`があるときだけytdl-sub（native `services.jellyfin`） |
-| ollama | NixOS | `webui`時のみDocker、公開配置時はOpen Terminalも |
+| jellyfin | NixOS | —（native `services.jellyfin`） |
+| ollama | NixOS | `webui`時のみDocker |
 | groupware | NixOS | 同じhostのMailserver |
-| mcsmanager / mailserver / headscale / code-server | NixOS | —（headscaleはnative `services.headscale`） |
-| public-services（公開サーバー） | NixOS、Paseo・CC PocketはHM | サービス別。下記と[公開サービスAPI](https://git.attodao.cc/AttODao/attos-nix-modules/wiki/module-public-services)を参照 |
+| mcsmanager / mailserver / headscale | NixOS | —（headscaleはnative `services.headscale`） |
+| public-services（公開サーバー） | NixOS | サービス別。下記と[公開サービスAPI](https://git.attodao.cc/AttODao/attos-nix-modules/wiki/module-public-services)を参照 |
 | traefik | NixOS | —（native `services.traefik`） |
 | docker / dns / cloudflare-ddns / cloudflare-public-cnames / openssh | NixOS | — |
 | heavy | NixOS | —（`heavy run -- <command>`: host単位の直列化・MemoryHigh/MemoryMax付きscope・oom_score_adj 1000。`remotes`の最初に届くhostへ作業dirを写して実行。独自option `memoryHigh`・`memoryMax`・`remotes`・`pruneAfterDays`。remote側にもmoduleが要る。受け側で写しを`pruneAfterDays`日（既定14、0で無効）使われなければ日次のuser timer `heavy-prune`が消す） |
 | shutdown-hold | NixOS | — |
 | attos-jobs | NixOS（`noctalia.enable`でHMのNoctalia設定にも） | —（他hostが動かす作業の一覧・停止・受付停止。root agent・status file・group制限のsocket。heavy・Docker・Strataが有効ならその情報も使う） |
-| ytdl-sub | NixOS | —（native `services.ytdl-sub.instances`）。HMユーザーなしでも利用可能 |
-| open-terminal / forgejo-actions-runner / incus | NixOS | サービス別。HMユーザーなしでも利用可能 |
+| forgejo-actions-runner / incus | NixOS | サービス別。HMユーザーなしでも利用可能 |
 | noctalia | HM | `screenRecorder.enable`かつ`source != "portal"`のとき`programs.gpu-screen-recorder`（既定値）。任意のHeadroom・systemd unit launcher・W Engine。W Engineはlinux-wallpaperengine・util-linux・procpsを同梱 |
 | amazon-music | HM | —（Wine。Windows版をユーザーごとのWine prefixへ初回起動時に導入） |
 | open-deck-desktop | HM（`binfmt`時NixOS） | —（`binfmt`時のみAppImage binfmt） |
-| fcitx5 / floorp / pandora-launcher / pcmanfm / userDirs / vscode / linux-wallpaperengine | HM | —（pcmanfmの`inode/directory`既定はyazi無効時のみ。両方有効ならYaziが既定） |
+| fcitx5 / floorp / pandora-launcher / userDirs / vscode / linux-wallpaperengine | HM | — |
 | pi | HM | skills |
-| claude-code | HM | skills、context-mode MCP同梱 |
-| skills | HM | —（Pi・Claude Code共通のagent skill。有効なagentへだけ導入） |
+| skills | HM | —（Pi用のagent skill。Pi有効時だけ導入） |
 
 依存先を通常代入でfalseにすると競合する。
 
@@ -227,7 +222,7 @@ Hyprlandの既定packageは通常の`Hyprland` sessionのentry（`hyprland.deskt
 `modules.public-services.<FQDN>.<service>` に指定する。
 独自入力は現行ホスト差と、秘密path・保存先・機器/ネットワーク・identity等のconsumer必須入力に限定し、固定値や標準optionの汎用passthroughは公開しない。
 
-- `hyprland.{settings,neowall.enable,lidSwitch.enable}`: 共通Lua設定・壁紙shader起動・蓋イベント。`settings`は共有既定値へ再帰的に上書きし、listは置換する（`window_rule`は共有既定rule（idle inhibit・float）へ追加し、Solaarのruleとも結合）。全HMユーザーへ調整可能な既定値として適用し、ユーザー別の標準HM設定で上書きできる。monitor配置は`settings.monitor`へ書く。listは既定を置換するため、各monitorに`scale`も明示する。Moonlightの全画面HDR切替は`settings.window_rule = [ { match.class = "^com[.]moonlight_stream[.]Moonlight$"; no_auto_hdr = true; } ];`で抑止できる。詳細は[Hyprland](https://git.attodao.cc/AttODao/attos-nix-modules/wiki/module-hyprland)。
+- `hyprland.{settings,neowall.enable,lidSwitch.enable}`: 共通Lua設定・壁紙shader起動・蓋イベント。`settings`は共有既定値へ再帰的に上書きし、listは置換する（`window_rule`は共有既定rule（idle inhibit・float）へ追加）。全HMユーザーへ調整可能な既定値として適用し、ユーザー別の標準HM設定で上書きできる。monitor配置は`settings.monitor`へ書く。listは既定を置換するため、各monitorに`scale`も明示する。Moonlightの全画面HDR切替は`settings.window_rule = [ { match.class = "^com[.]moonlight_stream[.]Moonlight$"; no_auto_hdr = true; } ];`で抑止できる。詳細は[Hyprland](https://git.attodao.cc/AttODao/attos-nix-modules/wiki/module-hyprland)。
 - `strata.{flavor,dataDir,models,context,apiKeyFile,user}`（公開`public-services.<FQDN>.strata`と共通）: DockerによるAPI専用機能。`models`の要素は文字列（Strata既定familyの`MODEL`）または`{ family; model; settings; }`（`FAMILY`も渡す。Qwen4-35B-A3Bなど。`settings`は`STRATA_SET`として渡すengine設定で、例`[ "vram-reserve=2048" ]`）で、1要素1unit。ローカル配置時はGPU flavor・保存先・root:root 0400の秘密file・既存accountが必須。単独時は127.0.0.1:8080。boot時には起動せず、`Strata (API only)`でモデルを選択する。greeter・GPU設定・電源キー用の`input` groupは利用側が用意する。containerは`user`の権限で動く。デスクトップの`strata-headless start [モデル名|番号]`でも起動でき、Servingまで待つ（`--no-wait`で即座に戻る）。startは設定userのlocalかつactiveなsessionだけ、stopはSSHからも許可する。`strata-headless status`はreadinessも表示する。デスクトップではcompositorやアプリとVRAMを共有する。Dockerのport publishはhost firewallを迂回するため到達性を別途制限する。詳細は[Strata](https://git.attodao.cc/AttODao/attos-nix-modules/wiki/module-strata)。 `POST /_strata-wake/wake` でStrataを起動せずownerだけを起こし、最後の呼び出しから`idleMinutes`の間は電源を切らない（他のclient、Hermes Bot Screen用）。
 - `greeter.{cursor,output,defaultUser}`: cursor archiveは既定`desktop-theme.cursor`で、有効時に非null必須。theme名/sizeは`desktop-theme.{cursorName,cursorSize}`に従う。outputは既定null。`defaultUser`（既定null）はgreeterで事前選択するaccountで、nullならuser欄は空のまま。
 - `login-pin.{user,pinDatabaseFile}`: 有効時にどちらも必須。`user`はPINでログインできる唯一のaccount（他のuserはPIN promptを通らずpasswordで認証）。`pinDatabaseFile`はpam_userdbのDB（`.db`で終わる絶対runtime path）。`/etc/security/login-pin/pins.db`を指定した場合だけhost管理となり、`set-login-pin`コマンドを導入してrootがそこへ書く。別pathは復号済みsecretなど利用側が供給する読み取り専用DB。greetd/loginのPAMには`pam_faillock`（5回失敗で300秒lock、成功で解除）と`pam_faildelay`（3秒）を入れる。PIN ruleはNixOSが挿入する早期pam_unix（gnome-keyring・zfs・`failDelay`などが有効なときの`unix-early`）より前に置き、最初のpromptでPINかpasswordのどちらか1回の入力でログインできる（PINが一致すればそこで認証完了、不一致なら同じ入力をpasswordとしてpam_unixが再利用）。PINでログインしたときはgnome-keyringはpasswordで解錠されない。標準`failDelay`は使わない（同じ早期pam_unixを追加するだけで順序を制御できないため）。
@@ -236,9 +231,8 @@ Hyprlandの既定packageは通常の`Hyprland` sessionのentry（`hyprland.deskt
 - `floorp.{vaultwardenUrl,extensions}`: `vaultwardenUrl`（既定null）はBitwarden拡張のself-hosted server presetで、nullなら拡張の環境設定を出さない。`extensions`（拡張ID→install URL、既定は同梱の一覧）はpolicyで`normal_installed`として導入し、ユーザーは無効化できる。利用側の定義は既定一覧全体を置き換える。共有の`programs.floorp.policies`は各leafが`mkDefault`で、`home-manager.users.<name>`から`mkForce`なしに一部だけ上書きできる。
 - `opencloud-client.serverUrl`: 有効時必須。clientのaccount wizardに事前入力するserver URL。
 - `noctalia.{dock.pinned,location.address,calendar.accounts,screenRecorder,idle,headroom.enable,systemdUnits.enable,tailscale.enable,wallpaperEngine}`: locationは既定null、CalDAV account集合は既定 `{}`。録画は既定無効、`source = "portal"` / `codec = "h264"`。`idle.{lockAfter,screenOffAfter,suspendAfter}`は各nullまたは正整数（秒）、既定nullはbehaviorを生成しない。Headroom・systemdUnits・tailscale・wallpaperEngineは各既定無効。`tailscale`はbarにcommunity plugin `davemhammer/tailscale`（状態・peer・exit node・route切替）を置き、`services.tailscale`必須。設定変更にはuserをtailscaledのoperator（`--operator`）にする必要がある（consumer）。壁紙の割り当て・再生設定はW Engineのpanelがstate（`data.json`）として持ち、宣言しない。旧`modules.linux-wallpaperengine`とは同時有効化不可。community pluginの取得・手動更新はNoctaliaが行い、自動更新はofficialのみ。accountのpasswordはruntime `passwordFile` で渡す。launcherはfloating、polkit agent・blur付きlockscreen・MRU switcher・左上launcher hot cornerを既定で有効にする。共通入力と共有の`programs.noctalia.settings`は各leafが`mkDefault`で、`home-manager.users.<name>`から`mkForce`なしに一部だけ上書きできる（listは置換）。詳細は[Noctalia](https://git.attodao.cc/AttODao/attos-nix-modules/wiki/module-noctalia)。
-- `attos-mouse.settings`: 既定 `{ }` のTOML設定。共有のuwsm wrapper・static CJK font・GTK icon theme・Everforest色へ再帰mergeし、listは置換する。device・menu定義は利用側が所有する。build時に`check-config`で検証し、daemonがinotifyで再読込する。`modules.solaar.enable`とは同じbuttonをdivertするため排他。Wayland/Hyprland・MX Master 4向け。
+- `attos-mouse.settings`: 既定 `{ }` のTOML設定。共有のuwsm wrapper・static CJK font・GTK icon theme・Everforest色へ再帰mergeし、listは置換する。device・menu定義は利用側が所有する。build時に`check-config`で検証し、daemonがinotifyで再読込する。Wayland/Hyprland・MX Master 4向け。
 - `attos-deck.{settings,credentials,agent}`: `settings`（既定`{ }`）はattos-deckの`config.toml`。共有既定（`time.timeZone`のtimezone、state `/var/lib/attos-deck`、ssh client・鍵、static CJK font）へ再帰mergeし、listは置換する。host・agent・取得元・home keyは利用側が所有し、build時に`check-config`で検証する。`credentials`（名前→runtime path、既定`{ }`）は`LoadCredential`で渡し、settingsからは`/run/credentials/attos-deck.service/<名前>`で参照する。serviceは`DynamicUser`で、Stream Deck（`0fd9:0080`）のhidrawをudevで`attos-deck-hid` groupへ渡す。SSH鍵は初回起動時にstateへ生成し、公開鍵をjournalへ出す。`agent.{enable,socketGroup,settings}`は許可したsystemctl操作だけを行うroot agent（`/run/attos-deck-agent.sock`、`Accept=yes`）。`socketGroup`は利用側の既存groupで有効時必須、同じhostのdeckは自動で参加する。遠隔のdeckは利用側が作るSSH account（このgroup所属、鍵は`restrict,command="/run/current-system/sw/bin/attos-deck-agent ssh"`）経由で使う。`agent.settings`の既定は`restart_failed = true`・`deny = ["sshd.service" "attos-deck-agent.socket"]`で、`units.<unit>.allow`に許可する操作を書く。詳細は[attos-deck](https://git.attodao.cc/AttODao/attos-nix-modules/wiki/module-attos-deck)。
-- `solaar.deviceConfig`: 既定nullのpath。Solaarの`config.yaml`（デバイスserial・unit ID・設定値）を全HMユーザーの`~/.config/solaar/`へ未存在時だけ配置する。nullならSolaarが初回起動時に作る。rules.yamlも同じく未存在時だけ配置し、既存ファイルはSolaarの変更を保持する（共有既定を受け直すにはファイルを削除する）。デバイス識別子は利用側が持つ。
 - `scarlett-driver.settings`: 既定 `{ }` のdaemon `config.toml`（`apply_on_connect`・`apply_phantom`・`autosave`・`card`・`[pipewire]`・`[filter]`）。空ならdaemonの既定値を使う。build時に`check-config`で検証し、変更時はdaemonを再起動する。daemonは接続時に保存済みの機器状態を戻し、変更を自動保存する。機器のserial・入力node名など機器固有の値は利用側が持つ。firmware fileは同梱しない。詳細は[scarlett-driver](https://git.attodao.cc/AttODao/attos-nix-modules/wiki/module-scarlett-driver)。
 - `pipewire.{alsaDevices,loopbacks}`: 既定 `{}` / `[]`。型付き機器調整・loopback定義を共有設定へ変換し、device/node identityとlatency校正値はconsumerが渡す。
 - `limine.quietBoot`: 既定true。Plymouth・quiet kernel/console設定と、kernel引数によるsystemd initrdの状態表示制御を追加する。falseではこれらを適用しない。kernel/GPUの選択はconsumer。
@@ -247,8 +241,6 @@ Hyprlandの既定packageは通常の`Hyprland` sessionのentry（`hyprland.deskt
 - `steam.firewall.{remotePlay,dedicatedServer,localNetworkGameTransfers}`: 各既定false。必要な開放をconsumerが選択する。Steam enableだけでこれらのportは開かない。
 - `home-manager.backupFileExtension`: nullまたは非空文字列、既定null。標準HMの既存ファイルbackup suffixへ転送する。
 - `open-deck-desktop.binfmt`: 既定false。Open-Deck有効時だけ`programs.appimage`をbinfmt付きで有効化する（他のAppImage用。Open-Deck自体はappimageToolsで包装済み）。
-- `paseo.{hostname,environmentFile,relay.enable}`: 単独時のhostnameは既定`localhost`。公開時は登録FQDNを継承する。environmentFile未指定は各ユーザーの `~/paseo/daemon.env`。`relay.enable`（既定false）はPaseo relayを有効にし、local listenerの外からdaemonへ到達できるようにする。既存の固定ポート127.0.0.1:6767を維持するため、複数ユーザーでのdaemon同時起動は競合する。
-- `ccpocket.{port,allowClaudeOAuth,environmentFile}`（公開 `public-services.<FQDN>.ccpocket` と共通）: 単独利用は127.0.0.1、公開時は同じhostnameの`ssh.address`でlistenし、起動時のURL・QRに`ws://<FQDN>:<port>`を出す。bridgeはTLSなしの平文ws://で話すため、listen addressと登録hostnameはprivate DNS/VPN network内からだけ到達できるものに限る。公開recordは同じhostnameのssh登録が必須（local DNSはssh.addressを返す）で、`private`は既定true。portは既定8765（firewallはconsumerが開ける）。`allowClaudeOAuth`（既定false）はAPI keyの代わりにClaude Codeのログインを使う`BRIDGE_ALLOW_CLAUDE_OAUTH=1`を設定する（upstreamが規約上の不確実性を明記した明示opt-in）。environmentFile未指定は各ユーザーの `~/.ccpocket/bridge.env`。fileが無ければ起動せず、`BRIDGE_API_KEY`が空なら起動を拒否する。`ANTHROPIC_API_KEY`もこのfileへ書く。API keyをjournalへ出さないためQR・deep linkにtokenを含めない（appでAPI keyを入力する）。固定portのため複数HMユーザーは拒否する。
 - `userDirs.dataDirectory`: 既定nullで各ユーザーのHOMEへ追従する。指定時は `"/mnt/data"` のような引用符付きの絶対パス文字列を使う。実データをstoreへ取り込まないようNixのパスリテラルは拒否する。
 - `linux-wallpaperengine.wallpapers`: opt-inで残す旧user service。monitor / wallpaperのリスト、scalingの既定はfill。Noctaliaから操作する場合は`noctalia.wallpaperEngine`を選び、両moduleは同時有効化しない。assetsやユーザーごとの調整は利用側で管理する。
 - `bot-screen-host.enable`: SSH terminal backendの受け側でBot Screen用package（TigerVNC・Xfce core・cua-driver・VirtualGL）とDejaVu・Noto CJK fontを導入する。既定false。
@@ -259,13 +251,12 @@ Hyprlandの既定packageは通常の`Hyprland` sessionのentry（`hyprland.deskt
 archiveのURL/hash・licenseはconsumerに残す。
 カーソル名/サイズは公開APIへ指定し、共有側がGTK・Xresources・Hyprcursor・systemd user session環境へ反映する。Hyprland・user serviceはsession環境を継承する。
 Limineの画像素材、kernel・GPU・mitigationはホストが選択し、汎用Plymouth実装は共有側に置く。
-Hyprlandのスクリーンショット3種（領域・注釈・フォーカス中monitor全体）とAlt+TabはNoctaliaへ送る。保存先（Pictures配下のScreenshots）はNoctaliaが保存時に作成する（`.keep`不要）。全windowにfullscreen時のidle inhibit ruleを追加し、consumer・Solaarのruleと結合する。既定で全windowの枠線4px（フォーカスは色で区別）・ダイアログ/portal/PiPのfloat rule・カーソル自動非表示を設定する。`settings.config.general.layout = "scrolling"`のときだけscrolling用キー（列幅・列入替・列への出し入れ・中央寄せ・テープ内focus）と3本指scroll_move/4本指workspaceを入れる。Noctaliaの壁紙はneowall・標準HM linux-wallpaperengine service・W Engineが有効なら既定で無効にし、background surfaceの二重描画を避ける。電源キー（`lidSwitch.enable`では蓋も）はlogindでは無視し（既定値）、Hyprlandのbindで扱う。logind.confが変わるとlogindをreloadする。
+Hyprlandのスクリーンショット3種（領域・注釈・フォーカス中monitor全体）とAlt+TabはNoctaliaへ送る。保存先（Pictures配下のScreenshots）はNoctaliaが保存時に作成する（`.keep`不要）。全windowにfullscreen時のidle inhibit ruleを追加し、consumerのruleと結合する。既定で全windowの枠線4px（フォーカスは色で区別）・ダイアログ/portal/PiPのfloat rule・カーソル自動非表示を設定する。`settings.config.general.layout = "scrolling"`のときだけscrolling用キー（列幅・列入替・列への出し入れ・中央寄せ・テープ内focus）と3本指scroll_move/4本指workspaceを入れる。Noctaliaの壁紙はneowall・標準HM linux-wallpaperengine service・W Engineが有効なら既定で無効にし、background surfaceの二重描画を避ける。電源キー（`lidSwitch.enable`では蓋も）はlogindでは無視し（既定値）、Hyprlandのbindで扱う。logind.confが変わるとlogindをreloadする。
 AtCoder Goは`modules.atcoder-go`で有効化し、project scaffold（devenv・CLI source・template）と統合CLI `atcoder-go`（init/sync/version/new/test/submit/snippet/login）をmoduleに同梱する。`atcoder-go.devenv.enable`（既定true）でdevenvの導入、`atcoder-go.projectGoPackage`（既定`pkgs.go`）でscaffold使用時に`atcoder-go`が使うGoを選ぶ。scaffoldなしでは各ユーザーの`programs.go.package`を使う。Go・direnv（nix-direnv）は標準HMの`programs.go`・`programs.direnv`へ既定値として入れる。`projectAssets`は既定`./assets`、独自scaffoldへの上書きも可能、null時はscaffoldせず、init/syncはgo.modを記録どおりに使う。認証は配布しない。
 `hermes-desktop.{url,ssh}`はHermes Desktopの初期接続先で、有効時はちょうど一方を指定する。`url`はdashboard URL、`ssh`は`user@host[:port]`で、ユーザーのSSH鍵を使い接続先でapp専用dashboardを起動する。connection.jsonが無い場合だけ書き、認証・既存接続registryは管理しない。`hermes-desktop.plugins.<id>`（既定`{ }`）はDesktop plugin（未compileのESM `plugin.js`）を`~/.hermes/desktop-plugins/<id>/plugin.js`に置く。remote接続でもappはlocalのこのdirだけからpluginを読み、pluginの`plugin_api.py`は接続先のHermesに置く。
 `immich-client.watchDirectories`は起動時に再帰uploadし、以後監視するディレクトリで、既定nullは各ユーザーのXDG Pictures（`xdg.userDirs.pictures`）を使う。user serviceは`~/.config/immich/auth.yml`（`immich login <url> <api-key>`で作成）がある場合だけ起動し、認証情報は管理しない。
 `zed.installEditor`も公開入力を使う。Discord・Zed・VS Codeの設定とpackageは標準HMの`programs.discord`・`programs.zed-editor`・`programs.vscode`で上書きする。SSH接続先専用ホストは`zed.installEditor = false`でZed本体を入れずsettings.jsonだけを管理する。
-`claude-code.contextMode.enable`（既定true）でcontext-mode MCP server（`context-mode server --agent claude-code`）を選ぶ。`claude-code.lsp.{nixd,rust-analyzer,gopls}.enable`（各既定false）でホストpkgsのlanguage serverをClaude CodeのLSPへ登録する。packageは`attopkgs.claude-code`（sadjow/claude-code-nixをrevision/hash固定）。claude-code/context-modeのunfree許可は利用側、settings.json・認証・履歴は管理しない。
-`skills.<name>.enable`（各既定true）でPi・Claude Code共通のskillを個別選択する。skillごとの取得元と対応agentは`modules/skills/catalog.nix`、取得repoの固定は`modules/skills/sources.nix`に置く。pi-mermaid-studio（Pi tool依存）・find-skills（npxでNix管理外へ追加）・ctx-upgrade（Nix管理installの書換え）はPiだけへ導入する。skillの`source`はagentごとのattrsetにもでき、context-modeのskillはPiへPi tool用の写し、Claude CodeへMCP tool用の写しを入れる。
+`skills.<name>.enable`（各既定true）でPiのskillを個別選択し、`modules.pi`有効時に`~/.agents/skills`へ導入する。skillごとの取得元は`modules/skills/catalog.nix`、取得repoの固定は`modules/skills/sources.nix`に置く。context-modeのskillはPi tool用の写しを入れる。
 `openssh.{settings,listenAddresses,startWhenNeeded,openFirewall,waitForNetwork}`はserver policyとlistener順序を選択する。listener/socket/firewallの未指定値はnative設定に追従し、明示した値だけを転送する。
 
 サーバーの入力・運用条件は
@@ -341,7 +332,7 @@ modules.public-services."vault.example.org".vaultwarden = {
 
 対応サービス: `attic`, `forgejo`, `immich`, `karakeep`, `vaultwarden`, `opencloud`, `mcsmanager`,
 `jellyfin`, `ollama`（任意のOpen WebUIを同梱）, `searxng`, `attos-hoyo-dashboard`, `mailserver`, `groupware`, `headscale`,
-`paseo`, `ccpocket`, `ssh`, `code-server`, `hermes`, `strata`, `hypermonitor`, `attotube`。
+`ssh`, `hermes`, `strata`, `hypermonitor`, `attotube`。
 DNS・公開CNAME・Traefikはこのnamespaceから導出し、consumerの `public-hosts.nix` をimportしない。
 `deploy = false` はendpoint登録のみで、local unit・秘密・保存先を要求しない。
 HTTPサービスは有効時に `backendUrl = "http://<address>:<port>"`（port明示）が必須。gatewayのupstreamであり、Dockerサービスの所有OSはcontainerをこのaddress:portへpublishする。native service（Forgejo・Immich・Vaultwarden・OpenCloud・Jellyfin・SearXNG・Karakeep・Attic）はこのaddress:portでlistenし、`127.x`以外ならfirewallをこの宛先address・portだけ開ける。
@@ -357,7 +348,7 @@ Traefikは全HTTPS routerにHSTS（1年、subdomainを含まない）と`nosniff
 
 SearXNGの公開 `searxng.limiter`（既定true）はrate limiter・bot対策をlocal Valkey socket付きで有効にする。falseはscrapingに晒すため、loopbackからしか届かない単独利用でだけ検討する。`trustedProxies`（文字列list、既定[]）はclient addressを判別するために `X-Forwarded-For` / `X-Real-IP` を信頼するreverse proxyのaddress/CIDRで、loopbackは引き続き信頼する。`passNetworks`（文字列list、既定[]）はlimiter・bot対策を除外して無制限のAPI利用を許すclient address/CIDRで、信頼する自動化hostなど最小範囲に絞る。どちらも `limiter = true` が必要。`environmentFile`の`SEARXNG_SECRET`は必須で、未設定ならsettings生成前にunitが失敗する。
 Atticの公開入力は `attic.{dataDir,environmentFile,retentionPeriod}`。`dataDir`（local配置時必須）に `server.db`（SQLite）と `storage/`（NARのchunk）を置き、upstreamのDynamicUserではなく静的account `atticd` で書く。`environmentFile`（local配置時必須）はJWT署名鍵 `ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64` を持つdotenvのruntime path。`retentionPeriod`（既定 `"30 days"`）は作成・最後のアクセスがともにそれより古いobjectをGC（12時間ごと）で消す既定の保持期間で、cacheごとに `attic cache configure` で変えられる。chunkingはupstreamの既定値（64KiB以上のNARを平均64KiBに分割）、圧縮はzstd。`api-endpoint` は `https://<FQDN>/`、`allowed-hosts` はそのhostnameだけ。cacheの作成・tokenの発行は適用後に `atticd-atticadm make-token` と `attic`（attic-clientを同梱）で行う。
-OpenCloudの公開共有linkは既定でpasswordを必須にする（`OC_SHARING_PUBLIC_SHARE_MUST_HAVE_PASSWORD=true`）。Jellyfinの保存先は`jellyfin:jellyfin` 0750で作る。Jellyfinの`mediaDir`（任意）はytdl-subの出力を`/ytdl-sub`へread-onlyで見せ、公開配置ではytdl-subも有効にする。`mediaDirs`（pathのlist）は同じpathのままread-onlyで見せ（ライブラリが実pathを使える）、`RequiresMountsFor`にも入れる。
+OpenCloudの公開共有linkは既定でpasswordを必須にする（`OC_SHARING_PUBLIC_SHARE_MUST_HAVE_PASSWORD=true`）。Jellyfinの保存先は`jellyfin:jellyfin` 0750で作る。Jellyfinの`mediaDirs`（pathのlist）は同じpathのままread-onlyで見せ（ライブラリが実pathを使える）、`RequiresMountsFor`にも入れる。
 attos-hoyo-dashboardの `timezoneOffset`（`+09:00`形式、local配置時必須）はdailyリセット時刻の固定UTC offsetで、`time.timeZone`から導出しない。DBはimageが作る`POSTGRES_USER`（superuser）で接続する。任意の `metricsEnvironmentFile` は `METRICS_TOKEN=…` を含むdotenvのruntime pathで、app containerだけに渡す。設定したときだけ `/metrics` がBearer token付きで公開される。
 
 OpenSSH serverの公開 `modules.openssh.passwordAuthentication` は既定false。trueならpassword/PAM keyboard-interactiveを許可し、falseと矛盾するnative認証上書きは拒否する。listener・firewall・AllowUsers・root login policyはconsumerが標準NixOS optionで設定する。
@@ -377,7 +368,7 @@ upstreamはactivation時に`config.yaml`へNixの`settings`（既定は`terminal
 各サービス種類のmoduleは`modules/<kind>/catalog.nix`で、registryの1件（`{ hostname, cfg }`）から表示名・アイコンの種類・systemd unit・許可する操作（`start`／`stop`／`restart`）・到達確認のpath・開始時の選択肢（Strataの`models`ごとのunit）を返す関数を`modules.service-catalog.kinds.<kind>`に1回だけ宣言する。`ps.catalog config`は有効で`deploy = true`の項目を宣言のある種類だけhostnameごとに1サービスへまとめる（同じhostnameの複数の種類はunit・操作を合わせ、題名は`order`の小さい方）。registryに無い基盤のunitは`modules.service-catalog.extraTargets`。attos-deck-agentを有効にしたhostでは、そのhostが所有するサービスのunitに`status`と許可した操作が`modules.attos-deck.agent.settings.units`へ自動で入る（`service-catalog.agentAllow`、既定true）。registryに1件足せば両方に出て、消せば消える（`checks.service-catalog`）。
 
 HyperMonitorの公開入力は `hypermonitor.{hosts,agents,placement,prometheusUrl,forgejo,github,ahd,hermes,trustedProxies,sessionIdleHours,sessionMaxDays,ingestListen,ingestPeers,ingestInterface,briefRetentionDays,stateDirectory,package}`。`hosts`は表示するhost（`agent`・`optional`・`gpu`・`wol`・`suspendUnit`・`poweroffUnit`（そのhostの`modules.hypermonitor-power`のunit名）・`jobs`（attos-jobsの状態のURL。suspend・poweroffには必須で、作業かlocal loginがある・読めない間はserverが断る）・`flake`（`owner/repo`、mainとの差）・`report`（host-reportのURL））、`agents`はattos-deck-agentの経路（同じhostは`socket`、他は`ssh = "<user>@<address>"`）、`placement.<owner>`はregistryの`host`がdashboardのhostでない所有者（guest）をどのhostに出しどのagentで操作するか。各`tokenFile`はruntime pathで`LoadCredential`で渡す。生成したTOMLはbuild時に`hypermonitor check-config`で検証し、`/etc/hypermonitor/config.toml`にも置く（`sudo hypermonitor passwd --config /etc/hypermonitor/config.toml`でpasswordを設定）。unitは専用user `hypermonitor`・`StateDirectory`・同じhostのagent socket group。`ingestListen`はbridge専用のlistenerで、serverは`ingestPeers`のaddressにだけ答える。`ingestInterface`を書くと、そのinterfaceから来る`ingestPeers`にだけnftablesのinputでportを開ける。bridge側は`modules.hypermonitor-bridge = { enable; server; hermesHome; user; categories; settleSeconds; hermesPackage; promptListen; chatUrl; historyDays; }`（unit `hypermonitor-bridge.service`、`ProtectSystem=strict`、設定はbuild時に`hypermonitor check-config --bridge`で検証）。`hermesPackage`が無い間はHermesのhomeは読み取りだけで、dashboardからの命令は受けない。`hermesPackage`を書くと、bridgeがその`bin/hermes`で回答（`kanban comment`＋`unblock`）とカードの再開（`unblock`）を固定の引数で実行するので、unitはHermesのhomeを書けるようになり、`MemoryDenyWriteExecute`を外す（bridge自身は`kanban.db`を読み取りでしか開かない）。`promptListen`（IPv4のloopback）と`chatUrl`（`{session}`をsession idに置き換える）を書くと、Hermesの`hooks.outbound`（`on_session_prompt`・`on_session_prompt_settled`、url `http://<promptListen>/prompt`）からchatの質問を受け、chatへのlink付きのイベントにする。電源を操作されるhost側は`modules.hypermonitor-power = { enable; publishJobs; }`：rootの`hypermonitor-suspend.service`・`hypermonitor-poweroff.service`（`Type=exec`、2秒待ってlogind経由の`systemctl suspend`／`poweroff`。shutdown-hold等のdelay inhibitorが効く）を作り、attos-deck-agentの許可リストにこの2つの`start`・`status`だけを足す。`publishJobs`（既定true、attos-jobsとhost-reportのpublishが必要）は`/run/attos-jobs/status.json`をhost-reportの公開directoryに`attos-jobs.json`としてlinkする。SSHの鍵は初回起動時に`<state>/ssh/id_ed25519`へ作り、公開鍵を毎回journalへ出すので、他hostの`attos-deck` accountへ`restrict,command="…attos-deck-agent ssh"`付きで登録する。
-AttOTubeの公開入力は `attotube.{saveRoot,libraryFolders,user,group,stateDirectory,trustedProxies,sessionIdleHours,sessionMaxDays,jellyfinUrl,jellyfinWebUrl,jellyfinApiKeyFile,jellyfinPathMap,ytdlpPackage,selfUpdate,ytdlpExtraArgs,controlSocketGroup,migrateFrom,migrateCookieFile,migrateSubscriptions,package}`。`saveRoot`（local配置時必須）と`libraryFolders`（既定`YouTube`・`Twitch`・`niconico`）はtmpfilesで`user`:`group`の0755で作り、unitが書けるのは`saveRoot`とstate directory（0700、`UMask=0022`）だけ。`user`・`group`は既定`attotube`のときだけ作り、既存のaccountを渡すとそのaccountで動く。生成したTOMLはbuild時に`attotube check-config`で検証し、`/etc/attotube/config.toml`にも置く（`sudo attotube passwd --config /etc/attotube/config.toml`でpasswordを設定）。`[tools]`は`ytdlpPackage`（null＝利用ホストの`pkgs.yt-dlp`）、その`dependencies`と`optional-dependencies.default`（yt-dlp-ejs）入りのPython（更新版のzipappを動かす）、`ffmpeg-headless.bin`、deno。`selfUpdate`（既定true）はGitHubから公式releaseを取ってstate directoryへ置く。`jellyfinApiKeyFile`はruntime pathで`LoadCredential`で渡す。unitは`ytdl-sub`と同じsandbox（`PrivateUsers`・`ProtectSystem=strict`・`ProcSubset=pid`など。denoのJITのため`MemoryDenyWriteExecute`は付けない）。`controlSocketGroup`を書くと`/run/attotube/control.sock`（0660。dirはtmpfilesで作る`user`:そのgroupのsetgid 2750で、RuntimeDirectoryにはしない：systemdがExec*のたびにその持ち主とmodeを戻すため）を開き、そのgroupのuserが`attotube ctl --config /etc/attotube/config.toml`を使える。`migrateFrom`を書くと手動でだけ始めるoneshotの`attotube-migrate-dry-run.service`と`attotube-migrate.service`（`--apply`）を作る。`rename`はmount pointをまたげないので、両unitは`saveRoot`と`migrateFrom`の共通の親directoryを書ける（同じfile systemで、共通の親が`/`でないこと）。`migrateCookieFile`は`LoadCredential`、`migrateSubscriptions`（フォルダ名 → URL）は`--subscription`になる。
+AttOTubeの公開入力は `attotube.{saveRoot,libraryFolders,user,group,stateDirectory,trustedProxies,sessionIdleHours,sessionMaxDays,jellyfinUrl,jellyfinWebUrl,jellyfinApiKeyFile,jellyfinPathMap,ytdlpPackage,selfUpdate,ytdlpExtraArgs,controlSocketGroup,package}`。`saveRoot`（local配置時必須）と`libraryFolders`（既定`YouTube`・`Twitch`・`niconico`）はtmpfilesで`user`:`group`の0755で作り、unitが書けるのは`saveRoot`とstate directory（0700、`UMask=0022`）だけ。`user`・`group`は既定`attotube`のときだけ作り、既存のaccountを渡すとそのaccountで動く。生成したTOMLはbuild時に`attotube check-config`で検証し、`/etc/attotube/config.toml`にも置く（`sudo attotube passwd --config /etc/attotube/config.toml`でpasswordを設定）。`[tools]`は`ytdlpPackage`（null＝利用ホストの`pkgs.yt-dlp`）、その`dependencies`と`optional-dependencies.default`（yt-dlp-ejs）入りのPython（更新版のzipappを動かす）、`ffmpeg-headless.bin`、deno。`selfUpdate`（既定true）はGitHubから公式releaseを取ってstate directoryへ置く。`jellyfinApiKeyFile`はruntime pathで`LoadCredential`で渡す。unitはsandbox（`PrivateUsers`・`ProtectSystem=strict`・`ProcSubset=pid`など。denoのJITのため`MemoryDenyWriteExecute`は付けない）。`controlSocketGroup`を書くと`/run/attotube/control.sock`（0660。dirはtmpfilesで作る`user`:そのgroupのsetgid 2750で、RuntimeDirectoryにはしない：systemdがExec*のたびにその持ち主とmodeを戻すため）を開き、そのgroupのuserが`attotube ctl --config /etc/attotube/config.toml`を使える。
 
 host-reportのJSONは`system.configuration_revision`（`nixos-version --json`の`configurationRevision`、利用側が`system.configurationRevision`を設定したときだけ）も持つ。
 
@@ -392,17 +383,10 @@ DNS・CNAME・gatewayは配備先によらず有効な全endpointを参照する
 
 保存先・runtime secret等のlocal必須値は所有OSだけで要求する。
 backendの到達性、firewall、ユーザー・secretsの供給はconsumerが管理する。
-Traefikはgateway host上のnative serviceで、各 `backendUrl` へ直接接続する。Open WebUIはTerminalと同じhostのlocal Docker bridge `backend-open-terminal` で接続し、SearXNGへは有効なSearXNG recordの `<backendUrl>/search` で接続する（containerから届くaddressを選ぶ）。WebUIの `backend-ollama` bridgeはinterface名 `br-open-webui` 固定で、host Ollamaへの許可はconsumerのfirewallで行う。
+Traefikはgateway host上のnative serviceで、各 `backendUrl` へ直接接続する。Open WebUIはSearXNGへ有効なSearXNG recordの `<backendUrl>/search` で接続する（containerから届くaddressを選ぶ）。WebUIの `backend-ollama` bridgeはinterface名 `br-open-webui` 固定で、host Ollamaへの許可はconsumerのfirewallで行う。
 同一host上のlocal deploymentはサービス種別ごとに1件まで。Groupwareの暗黙Mailserver依存も同じhostを継承する。
 
-code-serverも `enable = true; host = "<所有OS>";` でnative実体を有効にする。
-単独利用は同じtyped入力を`modules.code-server`へ指定する。
-code-serverは既定password認証でruntime `environmentFile` が必須（`PASSWORD` または
-`HASHED_PASSWORD`）。単独利用は127.0.0.1:4444、公開時は他のnative serviceと同じく `backendUrl` のaddress:portでlistenする（全interfaceへbindしない）。更新・telemetryは既定無効で、保存済みの設定・認証は上書きしない。
-Nerd Font組み込みpackage（`attopkgs.code-server { src = <固定したstandalone release>; }`）は、
-公開 `code-server.packageSource` にstandalone releaseを渡して選ぶ。実行account・auth等は標準 `services.code-server.*` で変え、account作成・権限はconsumerが保持する。
-
-OllamaとOpen WebUIは`modules/ollama/`で一つのmoduleとして扱う。公開`modules.public-services.<FQDN>.ollama.enable`は所有OSのbackendを有効化し、同じrecordの`webui=true`で任意のWebUIも有効化する（既定false）。WebUI無効時はUI用Docker/Terminal・secret/path・HTTP proxy routeを作らない。WebUIは独立したrecordを持たず、container/unit名は`open-webui`を使う。`modules.ollama`は以下の単独利用入口としても使用できる。既存Paseoはpublic-to-global bridgeを保持する。
+OllamaとOpen WebUIは`modules/ollama/`で一つのmoduleとして扱う。公開`modules.public-services.<FQDN>.ollama.enable`は所有OSのbackendを有効化し、同じrecordの`webui=true`で任意のWebUIも有効化する（既定false）。WebUI無効時はUI用Docker・path・HTTP proxy routeを作らない。WebUIは独立したrecordを持たず、container/unit名は`open-webui`を使う。`modules.ollama`は以下の単独利用入口としても使用できる。
 
 ### localhost単独利用
 
@@ -417,14 +401,14 @@ modules.vaultwarden = {
 };
 ```
 
-native serviceは127.0.0.1でlistenし、OCI frontendはloopbackだけへportをpublishして通常Docker bridgeを使う（Open WebUIだけはhost networkで127.0.0.1へbind）。data/credential等の既存必須入力はcallerが供給する。対応port・native mail TLS・WebUIの任意連携・SSH scopeは[public-services Wiki](https://git.attodao.cc/AttODao/attos-nix-modules/wiki/module-public-services)を参照。Paseoは既存`modules.paseo`（hostname既定localhost）、SSH serverは`modules.ssh.server.enable`（`modules.ssh.enable`はclient）。
+native serviceは127.0.0.1でlistenし、OCI frontendはloopbackだけへportをpublishして通常Docker bridgeを使う（Open WebUIだけはhost networkで127.0.0.1へbind）。data/credential等の既存必須入力はcallerが供給する。対応port・native mail TLS・WebUIの任意連携・SSH scopeは[public-services Wiki](https://git.attodao.cc/AttODao/attos-nix-modules/wiki/module-public-services)を参照。SSH serverは`modules.ssh.server.enable`（`modules.ssh.enable`はclient）。
 保存先・秘密・公開hostname・subscriptions・Incus instance定義はconsumerが所有する。
 サーバーの追加入力は`dns.listenAddresses`、公開`ollama.{package,home,modelsDir,listenAddress,port,loadModels,environmentVariables,webui}`（`host`は所有OS、`listenAddress`はbind）、`incus.{package,preseed,initrdKernelModules,preseedKernelModules,rebuild.flake}`。
 Headscale（Tailscaleの制御サーバー）は`backendUrl`でlistenし、`server_url`は`https://<FQDN>`、中継はTailscale社の公開DERP、addressは100.64.0.0/10・fd7a:115c:a1e0::/48から登録順に割り当てる。`baseDomain`（有効時必須、FQDNを含まない）はMagicDNSのnode名の親domain。`nameservers`（既定`[]`）を指定すると、公開registryの他の全hostnameをsplit DNSでそのresolverへ問い合わせさせる（`override_local_dns = false`。それ以外の名前は端末自身のDNS）。`ingressAddress`（既定null）を指定すると、同じhostnameをMagicDNSのextra record（SSH endpointは`ssh.address`）としてclient自身が解決する（dnsmasqの`localise-queries`は受信interfaceでaddressを選ぶため、tailnetから転送された問い合わせには全addressを返してしまう）。resolver・ingressのaddressをtailnetへ届ける（subnet route等）のはconsumer。clientは制御サーバーへtunnelの外から接続するため、Headscale自身のhostnameはsplit DNSから外し、local DNSは`dns.headscaleAddress`（登録時必須）の1つだけを返す。`policy`（既定null＝policyなしで全通信許可・routeは手動承認）はHeadscaleのpolicy（ACL・`autoApprovers`）をJSONで渡す。metricsは127.0.0.1:9098。userの作成・端末の登録（事前認証キー）とTailscale client（標準`services.tailscale`）・firewall・port転送はconsumerが行う。
 MailserverのsystemName/ACME、GroupwareのproductName、Vaultwardenの`extraHosts`（hostの`networking.hosts`へ追加）、Karakeepの非秘密environmentも公開service recordへ指定する。
 Incusの公開 `guests.<name>.{type,launchConfig,managedDeviceNames}`（`type` は `virtual-machine` / `container`）はhost activationでは適用せず、`guest <name> boot|stop|delete|rebuild [action]` で明示的に操作する。`boot` は不足guestだけ `rebuild.flake`（registry別名やgit URLなどのflake参照。毎回最新を取得し、`rebuild ACTION FLAKE` か `--flake` で上書き可能）の標準NixOS metadataとVMならqcow2、containerならsquashfsをbuild・importして作成し、作成用imageを削除する。同名の別type instanceは削除/変換せず拒否する。consumer guestは標準 `incus-virtual-machine-image.nix` / `incus-container-image.nix` とroot password lockを明示する。初期login password/private fileの再供給は `guest <name> passwd <user>` / `guest <name> push-file <user> <source> <home-relative-path>`。bootstrapは既存認証を上書きせず、file配送はuser権限で行う。storage wipeはactivationとは別工程。
 Forgejo runnerは有効化したhostで動き、jobはDocker containerで実行する。Forgejoのuser/org runnerとしての登録scopeが信頼境界になるため、hostを信頼して任せられるownerだけに登録する。nixpkgs標準 `services.forgejo-runner` を使い、Forgejoの「新しいランナーを作成」で得た `uuid` と、対になるtokenだけを含む `tokenFile` が必要（廃止された登録トークンには非対応）。`docker=false` はhost実行専用runner用。`url`（既定null）は接続先Forgejo URLで、nullならstandalone instanceまたはpublic-servicesに登録した単一hostnameから導出する。`fetchInterval`（既定null）は `runner.fetch_interval` で、nullはrunner既定の2秒を使う。同じlabelの別runnerより長くすると、そのrunnerが停止中・busyのときにjobを拾いやすくなる。`jobLimits.cpus` と `jobLimits.memory`（ともに既定null）はjob containerのDocker `--cpus` と `--memory` で、nullは無制限。memory指定時は同値の `--memory-swap` も設定しswapを使わせない。`dockerHost`（既定null）は `container.docker_host` で、nullは `-`（socketを渡さない）。`"automount"` はhostのDocker socketを全jobへmountし、workflowにrunner hostのrootを与えるため明示opt-inに限る。Incus guestへのfile配送は `incus.guests.<name>.credentialFiles`（既定{}）のguest絶対destination→host runtime sourceを使う。値はsource pathの文字列
-Paseo 0.12.0を固定し、runtime latest取得をしない。Forgejo（LTSでなく`forgejo`）・Immich・Vaultwarden・Jellyfin・SearXNG・ytdl-sub・Karakeepは利用ホストのnixpkgsのpackageを使う。OpenCloud（rolling）は利用ホストのnixpkgsのgeneric.nixで9.0.0を組む`attopkgs.opencloud`を使い、nixpkgsが9.0.0以上になったらそちらに切り替わる。既存dataを作ったversionより古いpackageへ戻さない（Open WebUIはnixpkgs版がimageより古いためDockerのまま）。
+Forgejo（LTSでなく`forgejo`）・Immich・Vaultwarden・Jellyfin・SearXNG・Karakeepは利用ホストのnixpkgsのpackageを使う。OpenCloud（rolling）は利用ホストのnixpkgsのgeneric.nixで9.0.0を組む`attopkgs.opencloud`を使い、nixpkgsが9.0.0以上になったらそちらに切り替わる。既存dataを作ったversionより古いpackageへ戻さない（Open WebUIはnixpkgs版がimageより古いためDockerのまま）。
 localサービスの必須値、Docker依存、既存stateの扱いは[Wiki](https://git.attodao.cc/AttODao/attos-nix-modules/wiki)の各moduleページを参照。
 
 ## ホスト側に残すもの

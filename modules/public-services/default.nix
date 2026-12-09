@@ -13,7 +13,6 @@ let
     builtins.stringLength name <= 253
     && builtins.match "[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+" name != null
     && lib.all (label: builtins.stringLength label <= 63) (lib.splitString "." name);
-  paseo = ps.select config "paseo";
   localContainers = lib.filterAttrs (
     _: container: lib.elem "local-services" container.networks
   ) config.virtualisation.oci-containers.containers;
@@ -42,9 +41,6 @@ in
               description = "SSH client login name; does not create a user or grant server access.";
             };
           };
-          paseo = ps.common "the shared Paseo user daemon" // {
-            environmentFile = ps.pathOption "Runtime environment file; null retains the existing per-user ~/paseo/daemon.env location.";
-          };
         };
       }
     );
@@ -59,8 +55,7 @@ in
       _module.args.ps = ps;
       home-manager.sharedModules = [ { _module.args.ps = ps; } ];
       assertions =
-        paseo.assertions
-        ++ lib.mapAttrsToList (hostname: _: {
+        lib.mapAttrsToList (hostname: _: {
           assertion = validHostname hostname;
           message = "modules.public-services: '${hostname}' must be a fully qualified DNS hostname with valid labels.";
         }) config.modules.public-services
@@ -108,19 +103,6 @@ in
     })
     (lib.mkIf (lib.any (entry: ps.isLocal config entry.cfg) (ps.entries config "ssh")) {
       modules.openssh.enable = true;
-    })
-    (lib.mkIf paseo.enabled {
-      modules.paseo = {
-        enable = true;
-        hostname = paseo.hostname;
-        environmentFile = paseo.cfg.environmentFile;
-      };
-      assertions = [
-        {
-          assertion = builtins.length (builtins.attrNames config.home-manager.users) == 1;
-          message = "A local public Paseo deployment needs exactly one Home Manager user; the existing daemon uses a fixed port.";
-        }
-      ];
     })
   ];
 }

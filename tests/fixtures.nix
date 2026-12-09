@@ -9,11 +9,6 @@
 let
   fqdn = name: "${name}.${hostName}.example";
   cursor = { pkgs, ... }: { modules.desktop-theme.cursor = pkgs.emptyFile; };
-  ytdlSub = {
-    dataDir = "/srv/ytdl-sub";
-    cookieFile = "/srv/ytdl-sub/cookie.txt";
-    subscriptions.test."Jellyfin TV Show by Date".Test = "https://www.youtube.com/@example";
-  };
   services = {
     attic = {
       backendUrl = "http://127.0.0.1:8080";
@@ -29,10 +24,6 @@ let
       dataDir = "/srv/attos-hoyo-dashboard";
       environmentFile = "/run/secrets/attos-hoyo-dashboard.env";
       timezoneOffset = "+09:00";
-    };
-    code-server = {
-      backendUrl = "http://127.0.0.1:4444";
-      environmentFile = "/run/secrets/code-server.env";
     };
     forgejo = {
       backendUrl = "http://127.0.0.1:3000";
@@ -65,7 +56,6 @@ let
     jellyfin = {
       backendUrl = "http://127.0.0.1:8096";
       dataDir = "/srv/jellyfin";
-      mediaDir = "/srv/media";
     };
     karakeep = {
       backendUrl = "http://127.0.0.1:3001";
@@ -159,12 +149,6 @@ in
         }
       ];
     };
-    # The bridge listens on the SSH address registered for the same hostname.
-    ccpocket.modules.public-services.${fqdn "ccpocket"}.ssh = {
-      enable = true;
-      host = hostName;
-      address = "127.0.0.1";
-    };
     cloudflare-ddns.modules.cloudflare-ddns = {
       records = [ (fqdn "ddns") ];
       environmentFile = "/run/secrets/cloudflare.env";
@@ -195,8 +179,6 @@ in
       users.groups.hermes = { };
     };
     hermes-desktop.modules.hermes-desktop.ssh = "tester@${fqdn "hermes"}";
-    # A public Jellyfin enables ytdl-sub on the same host.
-    jellyfin.modules.ytdl-sub = ytdlSub;
     # login-pin orders its rule before NixOS' early pam_unix rule (unix-early), which exists only
     # when e.g. gnome-keyring or zfs is enabled; the desktops using it have gnome-keyring.
     login-pin = {
@@ -213,19 +195,8 @@ in
       });
       users.groups.mcsmanager = { };
     };
-    open-terminal = {
-      modules.open-terminal = {
-        dataDir = "/srv/open-terminal";
-        environmentFile = "/run/secrets/open-terminal.env";
-        uid = 1000;
-        gid = 100;
-      };
-      virtualisation.oci-containers.containers.open-terminal.environment.OPEN_TERMINAL_CORS_ALLOWED_ORIGINS =
-        "http://localhost";
-    };
     opencloud-client.modules.opencloud-client.serverUrl = "https://${fqdn "opencloud"}";
     traefik.modules.traefik.environmentFile = "/run/secrets/traefik.env";
-    ytdl-sub.modules.ytdl-sub = ytdlSub;
   };
 
   home = {
