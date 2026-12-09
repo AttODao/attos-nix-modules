@@ -8,10 +8,6 @@
 let
   s = ps.select config "ollama";
   root = ps.require "ollama" "dataDir" s.cfg.dataDir;
-  terminalEnabled = !s.standalone || config.modules.open-terminal.enable;
-  environmentFile =
-    ps.require "ollama" "modules.open-terminal.environmentFile"
-      config.modules.open-terminal.environmentFile;
   ollamaUrl =
     if s.standalone && s.cfg.ollamaUrl == null then
       "http://127.0.0.1:${toString config.services.ollama.port}"
@@ -20,15 +16,8 @@ let
   searchRoutes = lib.filter (route: route.service == "searxng") (ps.routes config);
   localSearch = ps.select config "searxng";
   searchEnabled = !s.standalone || config.modules.searxng.enable;
-  transports = [
-    s
-  ]
-  ++ lib.optional terminalEnabled {
-    standalone = s.standalone;
-    service = "open-terminal";
-  };
   webuiDependencies =
-    lib.optionals (!s.standalone) (map ps.networkUnit transports)
+    lib.optional (!s.standalone) (ps.networkUnit s)
     ++ [
       "ollama.service"
       "ollama-model-loader.service"
@@ -47,7 +36,6 @@ in
     ./catalog.nix
     ./nixos.nix
     ../docker
-    ../open-terminal
     ../searxng
   ];
 
@@ -87,7 +75,7 @@ in
       webui = lib.mkOption {
         type = lib.types.bool;
         default = false;
-        description = "Also run the Open WebUI frontend in Docker. A public deployment then enables Open Terminal on the same host and needs an enabled SearXNG registry entry. False runs only Ollama and creates no HTTP proxy route.";
+        description = "Also run the Open WebUI frontend in Docker. A public deployment then needs an enabled SearXNG registry entry. False runs only Ollama and creates no HTTP proxy route.";
       };
       dataDir = ps.pathOption "Open WebUI root whose data/ directory holds its database and secret key; required when webui is enabled.";
       ollamaUrl = lib.mkOption {
@@ -102,7 +90,6 @@ in
     { assertions = s.assertions; }
     (lib.mkIf (s.enabled && s.cfg.webui) {
       modules.docker.enable = true;
-      modules.open-terminal.enable = lib.mkIf (!s.standalone) true;
       # Fixed interface so the consumer firewall can admit Open WebUI to a host Ollama listener.
       modules.docker.networks = lib.mkIf (!s.standalone) {
         ${ps.network s}.options."com.docker.network.bridge.name" = "br-open-webui";
@@ -113,30 +100,26 @@ in
         "d ${builtins.toJSON "${root}/data"} 0700 root root -"
       ];
       systemd.services.docker-open-webui = {
-        unitConfig.RequiresMountsFor = [ root ] ++ lib.optional terminalEnabled environmentFile;
+        unitConfig.RequiresMountsFor = [ root ];
         wants = webuiDependencies;
         after = webuiDependencies;
       };
       virtualisation.oci-containers.containers.open-webui = {
         image = lib.mkDefault "ghcr.io/open-webui/open-webui:v0.14.0@sha256:91698f9fdb11b70a07db780f95a1d4dd06ffdfa36a0830424bb0ff4312e12c10";
-        environmentFiles = lib.mkDefault (lib.optional terminalEnabled environmentFile);
         environment = lib.mapAttrs (_: lib.mkDefault) (
           {
             WEBUI_URL = ps.url s 8080;
             OLLAMA_BASE_URL = ollamaUrl;
             WEBUI_SECRET_KEY_FILE = "/app/backend/data/.webui_secret_key";
-            DEFAULT_MODEL_METADATA = builtins.toJSON (
-              {
-                capabilities = {
-                  builtin_tools = true;
-                  code_interpreter = true;
-                  terminal = terminalEnabled;
-                  web_search = searchEnabled;
-                };
-                defaultFeatureIds = lib.optional searchEnabled "web_search" ++ [ "code_interpreter" ];
-              }
-              // lib.optionalAttrs terminalEnabled { terminalId = "open-terminal"; }
-            );
+            DEFAULT_MODEL_METADATA = builtins.toJSON {
+              capabilities = {
+                builtin_tools = true;
+                code_interpreter = true;
+                terminal = false;
+                web_search = searchEnabled;
+              };
+              defaultFeatureIds = lib.optional searchEnabled "web_search" ++ [ "code_interpreter" ];
+            };
             ENABLE_WEB_SEARCH = lib.boolToString searchEnabled;
             ENABLE_RAG_HYBRID_SEARCH = "true";
             ENABLE_CODE_EXECUTION = "true";
@@ -181,9 +164,8 @@ in
           "${root}/data:/app/backend/data"
           "/etc/localtime:/etc/localtime:ro"
         ];
-        dependsOn = lib.optional terminalEnabled "open-terminal";
         ports = lib.mkIf (!s.standalone) (lib.mkDefault (ps.publish s 8080 8080));
-        networks = lib.mkDefault (lib.optionals (!s.standalone) (map ps.network transports));
+        networks = lib.mkDefault (lib.optional (!s.standalone) (ps.network s));
       };
     })
   ];

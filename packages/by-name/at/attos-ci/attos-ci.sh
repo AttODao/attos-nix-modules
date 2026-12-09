@@ -150,7 +150,7 @@ sync_strata_images() {
 }
 
 update_packages() {
-  local pkg version failed=() before after packages=(pi context-mode paseo pi-mermaid-studio atcoder-cli atcoder-aclogin mcsmanager pipeasio open-deck-desktop ccpocket-bridge attos-mouse attos-deck hypermonitor attotube floorp-bin-unwrapped)
+  local pkg failed=() before after packages=(pi context-mode pi-mermaid-studio atcoder-cli atcoder-aclogin mcsmanager pipeasio open-deck-desktop attos-mouse attos-deck hypermonitor attotube floorp-bin-unwrapped)
   local strata_before strata_after drvs_before drvs_after old new pre log built=() build_failed=()
   local -A bumped_paths=()
   strata_before=$(strata_image_version)
@@ -162,13 +162,6 @@ update_packages() {
     [ "$pkg" = pi ] && args+=(--custom-dep modelData)
     # Server releases are tagged server-vX.Y.Z (vX.Y.Z tags are the Android app).
     [ "$pkg" = hypermonitor ] && args+=(--version-regex 'server-v(.*)')
-    if [ "$pkg" = ccpocket-bridge ]; then
-      # The releases feed nix-update reads is flooded by the monorepo's app tags; take the newest bridge tag.
-      version=$(git ls-remote --tags --refs https://github.com/K9i-0/ccpocket 'bridge/v*' | sed 's|.*refs/tags/bridge/v||' |
-        grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1) || true
-      [ -n "$version" ] || { failed+=("$pkg"); continue; }
-      args+=(--version "$version")
-    fi
     nix-update "${args[@]}" || failed+=("$pkg")
     bumped_paths[$pkg]=$(comm -13 <(echo "$pre") <(changed_paths))
   done

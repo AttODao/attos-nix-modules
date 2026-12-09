@@ -10,13 +10,13 @@ let
 in
 {
   options.modules.skills = {
-    enable = lib.mkEnableOption "shared agent skills for Pi and Claude Code";
+    enable = lib.mkEnableOption "shared agent skills for Pi";
   }
-  // lib.mapAttrs (name: skill: {
+  // lib.mapAttrs (name: _: {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Install the shared skill ${name} for ${lib.concatStringsSep " and " skill.agents} when those agents are enabled.";
+      description = "Install the shared skill ${name} for Pi when modules.pi is enabled.";
     };
   }) catalog;
 

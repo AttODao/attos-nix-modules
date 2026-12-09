@@ -345,9 +345,8 @@ let
     );
 
   # --- attotube ---------------------------------------------------------------------------------
-  # A public AttOTube owned by an existing account with the control socket and the manual
-  # migration units, next to a Jellyfin that binds the downloads at their real path and no
-  # longer pulls in ytdl-sub.
+  # A public AttOTube owned by an existing account with the control socket, next to a Jellyfin
+  # that binds the downloads at their real path.
   attotubeCheck =
     let
       c =
@@ -368,14 +367,10 @@ let
               trustedProxies = [ "10.0.0.1" ];
               jellyfinApiKeyFile = "/run/secrets/jellyfin-api-key";
               controlSocketGroup = "operators";
-              migrateFrom = "/srv/media/ytdl-sub";
-              migrateCookieFile = "/run/secrets/cookie.txt";
-              migrateSubscriptions."My List" = "https://www.youtube.com/playlist?list=PL0000000000";
             };
             modules.public-services."watch.${hostName}.example".jellyfin = fixtures.services.jellyfin // {
               enable = true;
               host = hostName;
-              mediaDir = null;
               mediaDirs = [ "/srv/media/attotube" ];
             };
           }
@@ -383,8 +378,6 @@ let
       settings = c.modules.attotube-settings;
       svc = c.systemd.services;
       main = svc.attotube.serviceConfig;
-      dry = svc.attotube-migrate-dry-run;
-      apply = svc.attotube-migrate;
       jellyfin = svc.jellyfin.serviceConfig;
       expect = cond: message: if cond then true else throw "attotube: ${message}";
     in
@@ -416,26 +409,8 @@ let
       && !(c.users.users ? attotube)
       && !(c.users.groups ? attotube)
     ) "service ${builtins.toJSON main}";
-    assert expect
-      (
-        (dry.wantedBy or [ ]) == [ ]
-        && (apply.wantedBy or [ ]) == [ ]
-        && dry.serviceConfig.Type == "oneshot"
-        && dry.serviceConfig.ReadWritePaths == [ "/srv/media" ]
-        && !lib.hasInfix "--apply" dry.serviceConfig.ExecStart
-        && lib.hasSuffix ''"--apply" --cookie-file %d/migrate-cookie'' apply.serviceConfig.ExecStart
-        && lib.hasInfix ''"--subscription" "My List=https://www.youtube.com/playlist?list=PL0000000000"'' apply.serviceConfig.ExecStart
-      )
-      "migration ${
-        builtins.toJSON {
-          inherit (dry) serviceConfig;
-          apply = apply.serviceConfig;
-        }
-      }";
     assert expect (
-      lib.elem "/srv/media/attotube" jellyfin.BindReadOnlyPaths
-      && !lib.any (lib.hasSuffix ":/ytdl-sub") jellyfin.BindReadOnlyPaths
-      && !c.modules.ytdl-sub.enable
+      lib.elem "/srv/media/attotube" jellyfin.BindReadOnlyPaths && !(svc ? attotube-migrate)
     ) "jellyfin ${builtins.toJSON jellyfin.BindReadOnlyPaths}";
     pkgs.writeText "attotube" (builtins.toJSON settings);
 

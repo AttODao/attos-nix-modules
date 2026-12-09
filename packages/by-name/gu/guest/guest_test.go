@@ -251,7 +251,7 @@ func TestImageFile(t *testing.T) {
 }
 
 func TestBootstrapValidation(t *testing.T) {
-	for _, good := range []string{"code-server/server.env", ".pi/agent/auth.json", "a"} {
+	for _, good := range []string{".config/app/server.env", ".pi/agent/auth.json", "a"} {
 		if !validDestination(good) {
 			t.Errorf("rejected %s", good)
 		}
@@ -285,7 +285,7 @@ func TestBootstrapValidation(t *testing.T) {
 			t.Errorf("accepted user %s", user)
 		}
 	}
-	if !serviceUnit.MatchString("paseo-daemon.service") || serviceUnit.MatchString("x.timer") {
+	if !serviceUnit.MatchString("app-daemon.service") || serviceUnit.MatchString("x.timer") {
 		t.Error("service unit pattern")
 	}
 	if !storePath.MatchString("/nix/store/"+"0123456789abcdefghijklmnopqrstuv"+"-nixos-system-x") || storePath.MatchString("/nix/store/short-x") {
