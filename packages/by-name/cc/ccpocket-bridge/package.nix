@@ -14,14 +14,14 @@ let
 in
 buildNpmPackage (finalAttrs: {
   pname = "ccpocket-bridge";
-  version = "1.133.0";
+  version = "1.135.0";
 
   # The monorepo tags each app separately; the bridge releases are bridge/v<version>.
   src = fetchFromGitHub {
     owner = "K9i-0";
     repo = "ccpocket";
     tag = "bridge/v${finalAttrs.version}";
-    hash = "sha256-Op7Tbm9Rw1W54JEaclDyqdjM3bpBSDgzAxjq+aiwO1Q=";
+    hash = "sha256-SX6qp1Kx4zt5n1WdO9U7vboD7o14qCanoZyaMc3cBAA=";
   };
 
   nodejs = nodejs_22;
