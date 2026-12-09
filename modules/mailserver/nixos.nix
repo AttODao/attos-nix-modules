@@ -57,11 +57,6 @@ in
 {
   config = lib.mkMerge [
     { assertions = selected.assertions; }
-    # flake.nix imports the upstream module into every host, and the pinned upstream rev warns about
-    # a Nixpkgs release mismatch even where the mailserver is disabled. Keep the check only where it
-    # is enabled, as upstream does from 97ad039 ("Fold nixpkgs release check option into
-    # assertions"); remove this when the nixos-mailserver pin includes that commit.
-    (lib.mkIf (!selected.enabled) { mailserver.enableNixpkgsReleaseCheck = false; })
     (lib.mkIf selected.enabled (
       lib.mkMerge [
         {
@@ -86,9 +81,11 @@ in
             systemName = lib.mkDefault cfg.systemName;
             systemContact = lib.mkDefault "postmaster@${primary}";
             x509.useACMEHost = lib.mkDefault (if selected.standalone then null else selected.hostname);
-            enableImap = lib.mkDefault true;
-            enableSubmission = lib.mkDefault true;
-            enableManageSieve = lib.mkDefault true;
+            listeners = {
+              imap.enable = lib.mkDefault true;
+              submission.enable = lib.mkDefault true;
+              manageSieve.enable = lib.mkDefault true;
+            };
             storage.path = lib.mkDefault "${root}/vmail";
             indexDir = lib.mkDefault "${root}/index";
             dkim = {
@@ -102,6 +99,9 @@ in
             "d ${builtins.toJSON "${root}/index"} 0750 ${mailUser} ${mailGroup} -"
             "d ${builtins.toJSON "${root}/dkim"} 0700 root root -"
           ];
+          # Local recursive, DNSSEC-validating resolver for rspamd (upstream removed its
+          # localDnsResolver option, which enabled kresd by default; it now asserts that one exists).
+          services.kresd.enable = lib.mkDefault true;
           services.rspamd.locals."options.inc".text = lib.mkDefault ''
             dns {
               nameserver = [ "127.0.0.1:53" ];

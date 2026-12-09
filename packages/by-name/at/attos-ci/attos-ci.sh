@@ -19,7 +19,7 @@ auth_git() {
 usage() {
   cat >&2 <<'USAGE'
 usage: attos-ci COMMAND [ARGS]
-  update-shared            bump attos-nix-modules inputs in flake.lock (HM follows master; tag-pinned inputs keep their tag)
+  update-shared            bump attos-nix-modules inputs in flake.lock (every input follows its branch)
   update-packages          nix-update every versioned custom package and registry-based Strata API images, update-nix-fetchgit the Pi and skill sources,
                            then build every package whose derivation changed (a failed build reverts that bump)
   check-flake              evaluate every checks.x86_64-linux drvPath (one nix process each) and the packages output
@@ -40,8 +40,7 @@ USAGE
   exit 2
 }
 
-# Tag-pinned inputs (hermes-agent, scarlett-driver) keep their tag here: Hermes' nix-update-pr
-# bumps each in its own update/tag-<input> pull request, verified before the merge.
+# flake.nix pins no input to a tag or rev, so this moves every input to its branch head.
 update_shared() {
   nix flake update
 }
