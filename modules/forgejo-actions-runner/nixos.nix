@@ -9,6 +9,7 @@ let
   forgejo = ps.entries config "forgejo";
   localForgejo = ps.select config "forgejo";
   local = localForgejo.standalone || lib.any (entry: ps.isLocal config entry.cfg) forgejo;
+  dockerTarget = ":docker://node:26.15.0-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255";
 in
 {
   # jobはこのhostで動く。このhostを信頼して任せられるworkflowのownerだけにForgejoでrunnerを登録する。
@@ -43,10 +44,13 @@ in
               fetch_interval = lib.mkIf (cfg.fetchInterval != null) cfg.fetchInterval;
               name = lib.mkDefault config.networking.hostName;
               labels = lib.mkIf cfg.docker (
-                lib.mkDefault [
-                  "ubuntu-latest:docker://ghcr.io/catthehacker/ubuntu:act-24.04@sha256:b61957198ea993423a935a2014dae245f26deaa90cc60834baab074910e8a006"
-                  "docker:docker://node:26.15.0-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255"
-                ]
+                lib.mkDefault (
+                  [
+                    "ubuntu-latest:docker://ghcr.io/catthehacker/ubuntu:act-24.04@sha256:b61957198ea993423a935a2014dae245f26deaa90cc60834baab074910e8a006"
+                    "docker${dockerTarget}"
+                  ]
+                  ++ map (label: "${label}${dockerTarget}") cfg.extraDockerLabels
+                )
               );
             };
             # Jobs get the host Docker socket only when the consumer opts in via dockerHost.
