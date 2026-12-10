@@ -148,8 +148,32 @@ sync_strata_images() {
   rm -f "$work"
 }
 
+# The Antigravity CLI release URLs carry a build id next to the version, so nix-update cannot
+# derive them: read the upstream manifest and rewrite sources.json (version, url and SRI hash per system).
+antigravity_sources=packages/by-name/an/antigravity-cli/sources.json
+antigravity_base=https://storage.googleapis.com/antigravity-public/antigravity-cli
+sync_antigravity_cli() {
+  local latest manifest sources system platform url sha512 hash
+  latest=$(curl -fsSL "$antigravity_base/latest" | tr -d '[:space:]') || return 1
+  [[ $latest =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::warning::antigravity-cli: unexpected latest version '$latest'" >&2; return 1; }
+  [ "$latest" != "$(jq -r .version "$antigravity_sources")" ] || return 0
+  manifest=$(curl -fsSL "$antigravity_base/$latest/manifest.json") || return 1
+  sources=$(jq -n --arg version "$latest" '{version: $version, platforms: {}}')
+  for system in x86_64-linux aarch64-linux; do
+    case $system in
+      x86_64-linux) platform=linux-x64 ;;
+      aarch64-linux) platform=linux-arm ;;
+    esac
+    url=$(jq -er --arg p "$platform" '.platforms[$p].url' <<<"$manifest") || return 1
+    sha512=$(jq -er --arg p "$platform" '.platforms[$p].sha512' <<<"$manifest") || return 1
+    hash=$(nix hash convert --hash-algo sha512 --to sri "$sha512") || return 1
+    sources=$(jq --arg s "$system" --arg url "$url" --arg hash "$hash" '.platforms[$s] = {url: $url, hash: $hash}' <<<"$sources") || return 1
+  done
+  jq -S . <<<"$sources" >"$antigravity_sources"
+}
+
 update_packages() {
-  local pkg failed=() before after packages=(pi context-mode pi-mermaid-studio atcoder-cli atcoder-aclogin mcsmanager pipeasio open-deck-desktop attos-mouse attos-deck hypermonitor attotube floorp-bin-unwrapped)
+  local pkg failed=() before after packages=(pi context-mode pi-mermaid-studio atcoder-cli atcoder-aclogin mcsmanager pipeasio open-deck-desktop attos-mouse attos-deck hypermonitor attotube floorp-bin-unwrapped antigravity-cli)
   local strata_before strata_after drvs_before drvs_after old new pre log built=() build_failed=()
   local -A bumped_paths=()
   strata_before=$(strata_image_version)
@@ -161,7 +185,11 @@ update_packages() {
     [ "$pkg" = pi ] && args+=(--custom-dep modelData)
     # Server releases are tagged server-vX.Y.Z (vX.Y.Z tags are the Android app).
     [ "$pkg" = hypermonitor ] && args+=(--version-regex 'server-v(.*)')
-    nix-update "${args[@]}" || failed+=("$pkg")
+    if [ "$pkg" = antigravity-cli ]; then
+      sync_antigravity_cli || failed+=("$pkg")
+    else
+      nix-update "${args[@]}" || failed+=("$pkg")
+    fi
     bumped_paths[$pkg]=$(comm -13 <(echo "$pre") <(changed_paths))
   done
   # Evaluation never runs a package's build or installCheck, so a bump with a new upstream layout
