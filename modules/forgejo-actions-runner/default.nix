@@ -50,6 +50,12 @@ in
       default = true;
       description = "Run jobs in Docker containers (the default ubuntu-latest/docker labels). False leaves Docker off for host-only runners whose labels are set through the standard services.forgejo-runner option.";
     };
+    extraDockerLabels = lib.mkOption {
+      type = lib.types.listOf lib.types.nonEmptyStr;
+      default = [ ];
+      example = [ "docker-large" ];
+      description = "Additional label names appended to runner.labels when docker = true, each mapped to the same pinned Node Docker image as the docker label, so workflows that need a larger runner (e.g. cache-closure) can target only hosts carrying that label.";
+    };
     dockerHost = lib.mkOption {
       type = lib.types.nullOr lib.types.nonEmptyStr;
       default = null;
