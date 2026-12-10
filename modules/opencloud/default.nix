@@ -1,7 +1,7 @@
 {
-  attopkgs,
   config,
   lib,
+  pkgs,
   ps,
   ...
 }:
@@ -28,9 +28,9 @@ in
     (lib.mkIf s.enabled {
       services.opencloud = {
         enable = true;
-        # Rolling release: the existing data is newer than nixpkgs' production package.
-        # attopkgs.opencloud returns pkgs.opencloud once nixpkgs catches up (see its package.nix).
-        package = lib.mkDefault attopkgs.opencloud;
+        # Rolling release (pkgs.opencloud): the existing data was created by a rolling version,
+        # and switching to opencloud-production would be a downgrade.
+        package = lib.mkDefault pkgs.opencloud;
         address = listen.address;
         port = listen.port;
         url = ps.url s 9200;
