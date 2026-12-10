@@ -16,12 +16,6 @@ Service 'systemd-logind.service' has both 'reloadIfChanged' and 'reloadTriggers'
 # Remove when the locked nixos-mailserver (it follows main) says 27.05.
 You are using
 
-# nixos-mailserver's mail-server/assertions.nix (from 35d88bc) warns on every mailserver host
-# with systemd-resolved enabled: server-nix attobox (networkd turns resolved on). rspamd queries
-# kresd on 127.0.0.1:53 directly (modules/mailserver); the system resolver stays the resolved
-# stub, as before the warning existed. Remove when attobox disables services.resolved.
-NixOS Mailserver requires a robust, recursive DNSSEC validating DNS
-
 # rust-overlay's lib/mk-aggregated.nix (rust toolchain of honkers-railway-launcher), an input of
 # aagl-gtk-on-nix in personal-nix (attodesk). Remove when aagl's rust-overlay pin drops them.
 stdenv.isLinux is deprecated, use stdenv.hostPlatform.isLinux instead
