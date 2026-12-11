@@ -18,13 +18,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "pipeasio";
-  version = "1.10.0";
+  version = "1.10.1";
 
   src = fetchFromGitHub {
     owner = "M0n7y5";
     repo = "pipeasio";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-eshgze/3awp0iJBSonUlZ/URXvbJ2cYMC72Ewiuf70I=";
+    hash = "sha256-d6vfHoScOEZxYbBUw+7XNeFm8lKX9FCY14nBxuE41jk=";
   };
 
   nativeBuildInputs = [
