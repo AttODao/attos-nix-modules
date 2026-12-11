@@ -51,11 +51,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1796719243,
-        "narHash": "sha256-DAvIGKmC5QLYesRq8jNy/gkuBkl+O+XkZoCOc0BXlRo=",
+        "lastModified": 1797006080,
+        "narHash": "sha256-eptYRFc/d+1sOTfA7SaTlo0wf1MYiZrtlZaJgJgFBVs=",
         "owner": "NousResearch",
         "repo": "hermes-agent",
-        "rev": "2e0157dd930767521e3f9ed1a7f61a7b59a0576d",
+        "rev": "59e88db4b9323b328228fc2cccfb37e8a13d4d18",
         "type": "github"
       },
       "original": {
@@ -88,11 +88,11 @@
     "home-manager_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1796710576,
-        "narHash": "sha256-CtXp+8J+20o1ujJIWB8DDrRlKYeEKhdS8BHajrOI93E=",
+        "lastModified": 1796790674,
+        "narHash": "sha256-QaGnMLLsQ5OAAZmbvCPVN3gzJbgQKctlXnc/ObujPvY=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "8eb1f6c4d3ab977a0d154dd4f057cdebefaacc1e",
+        "rev": "24e60be4c1e46ad242ef55631be1eabcb5f4065e",
         "type": "github"
       },
       "original": {
@@ -104,11 +104,11 @@
     "nixos-mailserver": {
       "flake": false,
       "locked": {
-        "lastModified": 1796295246,
-        "narHash": "sha256-a791c+vqAYtTuo4Vlqun3Up/wya7S6bu1fm67fH19Oc=",
+        "lastModified": 1797001135,
+        "narHash": "sha256-a5H3wTI30KB2rQYln7TZCPWnZExuEWrzZ3baoytIfZU=",
         "owner": "simple-nixos-mailserver",
         "repo": "nixos-mailserver",
-        "rev": "2b861e9647772607810df270d7a69de448b2a8de",
+        "rev": "70afc8b5550692d1f6a6a9486fb9b729afc7134c",
         "type": "gitlab"
       },
       "original": {
@@ -135,11 +135,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1796087880,
-        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
+        "lastModified": 1796840808,
+        "narHash": "sha256-CiN1yJeCXmymj87irCF6TEvUCqZU7dRwN0C91bQ5t/Y=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
         "type": "github"
       },
       "original": {
@@ -212,11 +212,11 @@
     "scarlett-driver": {
       "flake": false,
       "locked": {
-        "lastModified": 1793742225,
-        "narHash": "sha256-OGvjWlC3UIo0VmNDa7OqzFVxMO7Br5MLYEGkkXNYMvc=",
+        "lastModified": 1793746080,
+        "narHash": "sha256-Ii6/bcPRHxgl23RSEhF8PptH/+dEIjCp21ROiFYruaU=",
         "ref": "refs/heads/main",
-        "rev": "1c8ff71f43dc9bfd026cc638d2020d0791bce82f",
-        "revCount": 2,
+        "rev": "2e76b2cb45be2c7b57128efcfe9f46dbcac1339d",
+        "revCount": 3,
         "type": "git",
         "url": "https://git.attodao.cc/AttODao/scaelett-driver"
       },
