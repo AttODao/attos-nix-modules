@@ -77,6 +77,73 @@ in
         default = false;
         description = "Also run the Open WebUI frontend in Docker. A public deployment then needs an enabled SearXNG registry entry. False runs only Ollama and creates no HTTP proxy route.";
       };
+      customModels = lib.mkOption {
+        type = lib.types.attrsOf (
+          lib.types.submodule {
+            options = {
+              from = lib.mkOption {
+                type = lib.types.nonEmptyStr;
+                description = "Base model of the Modelfile (FROM). List it in loadModels so it is pulled before the model is created.";
+              };
+              parameters = lib.mkOption {
+                type = lib.types.attrsOf (
+                  lib.types.oneOf [
+                    lib.types.int
+                    lib.types.float
+                    lib.types.nonEmptyStr
+                  ]
+                );
+                default = { };
+                example = {
+                  num_ctx = 65536;
+                };
+                description = "Modelfile PARAMETER lines (name = value).";
+              };
+            };
+          }
+        );
+        default = { };
+        example = {
+          "gemma4-long" = {
+            from = "gemma4:e2b";
+            parameters.num_ctx = 65536;
+          };
+        };
+        description = "Models created with `ollama create <name>` from a generated Modelfile by `ollama-custom-models.service` each time ollama.service starts. The base model's weights are reused, so a model that differs only in parameters adds no download. Models removed here are left installed.";
+      };
+      resources = lib.mkOption {
+        type = lib.types.submodule {
+          options = {
+            nice = lib.mkOption {
+              type = lib.types.nullOr (lib.types.ints.between (-20) 19);
+              default = null;
+              description = "Nice= of ollama.service; null keeps the systemd default.";
+            };
+            cpuWeight = lib.mkOption {
+              type = lib.types.nullOr (lib.types.ints.between 1 10000);
+              default = null;
+              description = "CPUWeight= of ollama.service; null keeps the systemd default (100).";
+            };
+            memoryHigh = lib.mkOption {
+              type = lib.types.nullOr (lib.types.strMatching "[0-9]+[KMGT]?|infinity");
+              default = null;
+              description = "MemoryHigh= of ollama.service (throttle and reclaim above it); null sets none.";
+            };
+            memoryMax = lib.mkOption {
+              type = lib.types.nullOr (lib.types.strMatching "[0-9]+[KMGT]?|infinity");
+              default = null;
+              description = "MemoryMax= of ollama.service (OOM-kill inside the unit above it); null sets none. iGPU carve-out VRAM is not charged to the unit.";
+            };
+            oomScoreAdjust = lib.mkOption {
+              type = lib.types.nullOr (lib.types.ints.between (-1000) 1000);
+              default = null;
+              description = "OOMScoreAdjust= of ollama.service, so the kernel OOM killer picks it before other work on a shared host; null keeps 0.";
+            };
+          };
+        };
+        default = { };
+        description = "Resource limits of ollama.service for hosts where inference must not disturb other work.";
+      };
       dataDir = ps.pathOption "Open WebUI root whose data/ directory holds its database and secret key; required when webui is enabled.";
       ollamaUrl = lib.mkOption {
         type = lib.types.nullOr lib.types.nonEmptyStr;
