@@ -74,6 +74,7 @@ in
       repeatInterval = seconds 86400 "Seconds between reminders for ongoing problems.";
       staleAfter = seconds 3600 "Maximum report age in seconds, including remote reports.";
       authFailures = seconds 20 "Matching failure events per collection interval before alerting.";
+      authAlertWindow = seconds 86400 "Seconds an authentication-failure alert stays open after the last interval that met authFailures, preventing flapping notifications during intermittent brute-force bursts.";
       smartPercentageUsed = mkOption {
         type = types.nullOr (types.ints.between 1 255);
         default = 80;
@@ -93,6 +94,12 @@ in
         type = types.ints.between 1 100;
         default = 90;
         description = "Disk usage percentage triggering an alert.";
+      };
+      ignoreContainerPatterns = mkOption {
+        type = types.listOf types.nonEmptyStr;
+        default = [ ];
+        example = [ "^/?FORGEJO-ACTIONS-TASK-" ];
+        description = "Python regex patterns matched against Docker container names (with or without leading `/`) to exclude ephemeral containers from non-running container alerts. Matched containers stay in the report.";
       };
     };
     logChecks = mkOption {

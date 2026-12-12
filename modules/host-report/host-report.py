@@ -337,6 +337,37 @@ def log_alerts(checks, state, now):
             for name, seen in kept.items()}
 
 
+def auth_alerts(security, state, alert, now):
+    # An auth-failure alert stays open until no interval meets authFailures
+    # for authAlertWindow seconds; the collector decides, so a peer evaluates
+    # it without the sender's config.
+    window = alert.get('authAlertWindow')
+    active = state.setdefault('auth_alerts', {})
+    for name, item in security.items():
+        if item['failure'] and item['count'] >= alert['authFailures']:
+            seen = active.setdefault(
+                name, {'first_at': now, 'intervals': 0, 'peak_count': 0})
+            seen['last_at'] = now
+            seen['intervals'] += 1
+            seen['last_count'] = item['count']
+            seen['peak_count'] = max(seen['peak_count'], item['count'])
+            seen['top_ips'] = item['top_ips']
+    kept = {}
+    if window:
+        for name, seen in active.items():
+            if now - seen['last_at'] < window:
+                kept[name] = seen
+    state['auth_alerts'] = kept
+    return {name: {'last_count': seen['last_count'],
+                   'peak_count': seen['peak_count'],
+                   'intervals': seen['intervals'],
+                   'top_ips': seen['top_ips'],
+                   'first_seen': iso(seen['first_at']),
+                   'last_seen': iso(seen['last_at']),
+                   'window_seconds': window}
+            for name, seen in kept.items()}
+
+
 def certificate(endpoint, now):
     host, port = endpoint.rsplit(':', 1)
     context = ssl.create_default_context()
@@ -419,14 +450,22 @@ def collect(cfg, state):
     report['containers'] = []
     if cfg['docker']:
         def docker():
+            ignore_patterns = [
+                re.compile(pattern)
+                for pattern in cfg['alert'].get('ignoreContainerPatterns', [])]
             ids = run(['docker', 'ps', '-aq']).split()
             if not ids:
                 return []
             # Do not retain Config/Env or health log output from inspect.
-            return [{'name': short(item['Name']),
-                     'state': item['State']['Status'],
-                     'health': item['State'].get('Health', {}).get('Status')}
-                    for item in command_json(['docker', 'inspect'] + ids)]
+            result = []
+            for item in command_json(['docker', 'inspect'] + ids):
+                name = short(item['Name'])
+                result.append({
+                    'name': name,
+                    'state': item['State']['Status'],
+                    'health': item['State'].get('Health', {}).get('Status'),
+                    'ignored': any(p.search(name) for p in ignore_patterns)})
+            return result
         report['containers'] = attempt('docker', docker, [])
     report['instances'] = []
     if cfg['incus']:
@@ -524,6 +563,8 @@ def collect(cfg, state):
     report['security'] = attempt('journal', lambda: journal(
         cfg['logChecks'], state, errors, now), {})
     report['log_alerts'] = log_alerts(cfg['logChecks'], state, now)
+    report['auth_alerts'] = auth_alerts(
+        report['security'], state, cfg['alert'], now)
     history = [row for row in state.get('history', [])
                if row['at'] > now - 86400]
     history.append({'at': now, 'counts': {
@@ -585,7 +626,13 @@ def problems(report, alert):
             add('disk-writes/' + item['device'],
                 f"disk writes {item['device']}: {gb:.2f} GB/24h > {limit} GB; "
                 f"observed {item['observed_seconds']:.0f}s (not extrapolated)")
+    ignore_containers = [
+        re.compile(pattern)
+        for pattern in alert.get('ignoreContainerPatterns', [])]
     for item in report['containers']:
+        if item.get('ignored') or any(
+                p.search(item['name']) for p in ignore_containers):
+            continue
         if item['state'] not in ('running',) or item['health'] == 'unhealthy':
             add('container/' + item['name'], f"container {item['name']}: "
                 f"{item['state']}/{item['health']}")
@@ -595,10 +642,17 @@ def problems(report, alert):
         if item['state'] not in ('Running', 'Stopped'):
             add('instance/' + item['name'],
                 f"instance {item['name']}: {item['state']}")
-    for name, item in report['security'].items():
-        if item['failure'] and item['count'] >= alert['authFailures']:
-            add('auth/' + name, f"{name}: {item['count']} failures; "
-                f"IPs {item['top_ips']}")
+    if 'auth_alerts' in report:
+        for name, item in report['auth_alerts'].items():
+            add('auth/' + name,
+                f"{name}: peak {item['peak_count']}/interval "
+                f"(last {item['last_count']}, {item['intervals']} intervals, "
+                f"last {item['last_seen']}); IPs {item['top_ips']}")
+    else:
+        for name, item in report['security'].items():
+            if item['failure'] and item['count'] >= alert['authFailures']:
+                add('auth/' + name, f"{name}: {item['count']} failures; "
+                    f"IPs {item['top_ips']}")
     # Peers collected by an older module version lack the next two fields.
     for item in report.get('certificates', []):
         endpoint = item['endpoint']

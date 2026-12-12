@@ -65,6 +65,9 @@ in
         message = "host-report: alert.sendmail must be absolute.";
       }
     ];
+    modules.host-report.alert.ignoreContainerPatterns = lib.mkIf (
+      config.modules.forgejo-actions-runner.enable && config.modules.forgejo-actions-runner.docker
+    ) (lib.mkDefault [ "^/?FORGEJO-ACTIONS-TASK-" ]);
     modules.host-report.logChecks =
       lib.optionalAttrs config.services.openssh.enable {
         sshd = check [
