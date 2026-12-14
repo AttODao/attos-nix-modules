@@ -72,6 +72,11 @@ in
       };
       sendmail = text "/run/wrappers/bin/sendmail" "Absolute sendmail-compatible executable; the consumer supplies an MTA. Postfix queue paths are writable in the collector sandbox.";
       repeatInterval = seconds 86400 "Seconds between reminders for ongoing problems.";
+      clearIntervals = mkOption {
+        type = types.ints.positive;
+        default = 2;
+        description = "Consecutive clean 15-minute collection intervals required before any open alert clears from problems and triggers a resolved notice.";
+      };
       staleAfter = seconds 3600 "Maximum report age in seconds, including remote reports.";
       authFailures = seconds 20 "Matching failure events per collection interval before alerting.";
       authAlertWindow = seconds 86400 "Maximum seconds an authentication-failure alert stays open after the last interval that met authFailures; the alert clears as soon as either authAlertClearIntervals consecutive clean intervals pass or this window elapses.";
