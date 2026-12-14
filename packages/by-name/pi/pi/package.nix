@@ -7,16 +7,16 @@
 # Remove this override once the pinned nixpkgs provides Pi >= 1.3.0.
 pi-coding-agent.overrideAttrs (
   finalAttrs: previousAttrs: {
-    version = "1.9.1";
+    version = "1.10.0";
 
     src = fetchFromGitHub {
       owner = "earendil-works";
       repo = "pi";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-5YdBrtbIxbu39/wpbaUir3T+KinU9EXUX0ITymLch8o=";
+      hash = "sha256-ip/MzyjVi29f2MoYCYYPIN3UpeUmAElD2U7D/h5A6KE=";
     };
 
-    npmDepsHash = "sha256-aSBsiTHZvJSsQvSUkab/vhpJUoX+zodzHWwh2/CEMHg=";
+    npmDepsHash = "sha256-Y9cQ9Ow4hC/nY7fxpDziEPU3BNVZXsWXYHvYQGI7X30=";
     npmDeps = fetchNpmDeps {
       name = "pi-coding-agent-${finalAttrs.version}-npm-deps";
       inherit (finalAttrs) src;
@@ -25,7 +25,7 @@ pi-coding-agent.overrideAttrs (
 
     modelData = fetchurl {
       url = "https://registry.npmjs.org/@earendil-works/pi-ai/-/pi-ai-${finalAttrs.version}.tgz";
-      hash = "sha256-g6nEUD3E9G5CdRO8gL57Y9APTB9/Rl+9nTB8YlN0XXU=";
+      hash = "sha256-9CBEAIPUAZ6VfrqoytZ9gYc8ZmIy8Ii5vE3UrlWNfBE=";
     };
 
     buildPhase = ''
