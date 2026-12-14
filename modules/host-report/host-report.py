@@ -155,6 +155,7 @@ def journal(checks, state, errors, now):
                     name, {'first_at': at, 'count': 0})
                 seen['count'] += 1
                 seen['last_at'] = at
+                seen['matched_this_interval'] = True
                 # Regex capture only, bounded and without control characters.
                 seen['error'] = short(
                     match.groupdict().get('error') or match[0], 300)
@@ -322,12 +323,12 @@ def smart_summary(item):
 
 
 def log_alerts(checks, state, now):
-    # A match stays reported until no further match arrives for alertWindow
-    # seconds; the collector decides, so a peer evaluates it without config.
+    # Emit only checks matched in the current interval; stabilize_problems()
+    # applies the unified clearIntervals hold uniformly across all alerts.
     kept = {}
     for name, seen in state.get('log_alerts', {}).items():
         window = checks.get(name, {}).get('alertWindow')
-        if window and now - seen['last_at'] < window:
+        if window and seen.pop('matched_this_interval', False):
             kept[name] = seen
     state['log_alerts'] = kept
     return {name: {'count': seen['count'], 'error': seen['error'],
@@ -338,17 +339,15 @@ def log_alerts(checks, state, now):
 
 
 def auth_alerts(security, state, alert, now):
-    # An auth-failure alert stays open until authAlertClearIntervals
-    # consecutive clean intervals pass or authAlertWindow seconds elapse
-    # without an interval meeting authFailures; the collector decides, so a
-    # peer evaluates it without the sender's config.
-    clear_intervals = alert.get('authAlertClearIntervals')
+    # Emit only current-interval auth-failure bursts; stabilize_problems()
+    # applies the unified clearIntervals hold uniformly across all alerts
+    # without double-counting.
+    clear_intervals = alert.get('clearIntervals', 2)
     window = alert.get('authAlertWindow')
     active = state.setdefault('auth_alerts', {})
-    triggered = set()
+    kept = {}
     for name, item in security.items():
         if item['failure'] and item['count'] >= alert['authFailures']:
-            triggered.add(name)
             seen = active.setdefault(
                 name, {'first_at': now, 'intervals': 0, 'peak_count': 0,
                        'clean_intervals': 0})
@@ -358,19 +357,7 @@ def auth_alerts(security, state, alert, now):
             seen['last_count'] = item['count']
             seen['peak_count'] = max(seen['peak_count'], item['count'])
             seen['top_ips'] = item['top_ips']
-    for name, seen in active.items():
-        if name not in triggered:
-            seen['clean_intervals'] = seen.get('clean_intervals', 0) + 1
-    kept = {}
-    for name, seen in active.items():
-        clean = seen.get('clean_intervals', 0)
-        if clear_intervals and clean >= clear_intervals:
-            continue
-        if window and now - seen['last_at'] >= window:
-            continue
-        if not (clear_intervals or window or clean == 0):
-            continue
-        kept[name] = seen
+            kept[name] = seen
     state['auth_alerts'] = kept
     return {name: {'last_count': seen['last_count'],
                    'peak_count': seen['peak_count'],
@@ -751,6 +738,28 @@ def notify(cfg, found, state):
     deliver_pending(cfg, state)
 
 
+def stabilize_problems(raw_found, state, alert):
+    # Any open alert stays in report['problems'] and suppresses resolved
+    # notices until clearIntervals consecutive clean collection intervals pass.
+    clear_after = alert.get('clearIntervals', 2)
+    if 'active_problems' not in state:
+        state['active_problems'] = {
+            key: {'message': msg, 'clean_intervals': 0}
+            for key, msg in state.get('alert_problems', {}).items()}
+    active = state['active_problems']
+    for key, msg in raw_found.items():
+        active[key] = {'message': msg, 'clean_intervals': 0}
+    for key in list(active.keys()):
+        if key in raw_found:
+            continue
+        clean = active[key].get('clean_intervals', 0) + 1
+        if clean >= clear_after:
+            del active[key]
+        else:
+            active[key]['clean_intervals'] = clean
+    return {key: item['message'] for key, item in active.items()}
+
+
 def main():
     os.umask(0o077)
     cfg = json.loads(Path(sys.argv[1]).read_text())
@@ -760,21 +769,22 @@ def main():
     os.chmod(PRIVATE, 0o700)
     state = read_json(PRIVATE / 'state.json', {})
     report = collect(cfg, state)
-    found = problems(report, cfg['alert'])
+    raw_found = problems(report, cfg['alert'])
     report['fetch'] = {}
     for name, peer in cfg['fetch'].items():
         try:
             remote = fetch_peer(name, peer['url'], cfg, mode, gid)
-            found.update(problems(remote, cfg['alert']))
+            raw_found.update(problems(remote, cfg['alert']))
             report['fetch'][name] = {
                 'ok': True, 'generated_at': remote['generated_at']}
         except (OSError, ValueError, KeyError, TypeError, RuntimeError):
-            found[name + '/unreachable'] = (
+            raw_found[name + '/unreachable'] = (
                 'remote fetch failed; retained last good report')
             report['fetch'][name] = {'ok': False}
             old = read_json(ROOT / (name + '.json'), None)
             if old:
-                found.update(problems(old, cfg['alert']))
+                raw_found.update(problems(old, cfg['alert']))
+    found = stabilize_problems(raw_found, state, cfg['alert'])
     report['problems'] = found
     atomic(ROOT / (cfg['host'] + '.json'), report, mode, gid)
     if cfg['publish']['enable']:
