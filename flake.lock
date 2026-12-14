@@ -51,11 +51,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1797006080,
-        "narHash": "sha256-eptYRFc/d+1sOTfA7SaTlo0wf1MYiZrtlZaJgJgFBVs=",
+        "lastModified": 1797274366,
+        "narHash": "sha256-Qnb9H2xq4mxDi7hQtoTblFILO86aJSUF9KhfP9kIJr8=",
         "owner": "NousResearch",
         "repo": "hermes-agent",
-        "rev": "59e88db4b9323b328228fc2cccfb37e8a13d4d18",
+        "rev": "9a8f5e4f4c97d445bf555fec11b80fecbc801f0b",
         "type": "github"
       },
       "original": {
@@ -88,11 +88,11 @@
     "home-manager_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1796790674,
-        "narHash": "sha256-QaGnMLLsQ5OAAZmbvCPVN3gzJbgQKctlXnc/ObujPvY=",
+        "lastModified": 1797138132,
+        "narHash": "sha256-Pxvay1c8AFqkWxksNkV3MF1vt8HlNSbP+hqBeVnub4U=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "24e60be4c1e46ad242ef55631be1eabcb5f4065e",
+        "rev": "e07373d2912055ee814b53067971ab098ac153d6",
         "type": "github"
       },
       "original": {
@@ -104,11 +104,11 @@
     "nixos-mailserver": {
       "flake": false,
       "locked": {
-        "lastModified": 1797001135,
-        "narHash": "sha256-a5H3wTI30KB2rQYln7TZCPWnZExuEWrzZ3baoytIfZU=",
+        "lastModified": 1797238502,
+        "narHash": "sha256-wlpWXEQh6S0njPkt4tF6QmmXJ3x5O86QhOmbMa++pbc=",
         "owner": "simple-nixos-mailserver",
         "repo": "nixos-mailserver",
-        "rev": "70afc8b5550692d1f6a6a9486fb9b729afc7134c",
+        "rev": "9b28387e01b1b5064eb1d60749ec3afafd11c4ad",
         "type": "gitlab"
       },
       "original": {
