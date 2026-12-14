@@ -6,10 +6,10 @@
 }:
 let
   pname = "open-deck-desktop";
-  version = "1.1.1";
+  version = "1.1.2";
   src = fetchurl {
     url = "https://github.com/kawa-nobu/Open-Deck-Desktop/releases/download/v${version}/Open-Deck-${version}-linux-x86_64.AppImage";
-    hash = "sha256-89z3FA3329Sye85mjo8BPsdrbbeLbe9FW0yRIi2HAT4=";
+    hash = "sha256-F0Lbzq3LFrzV4cChJTqSmqqG6E6eXUci2Mgu9Qgbsn4=";
   };
   contents = appimageTools.extract { inherit pname version src; };
 in

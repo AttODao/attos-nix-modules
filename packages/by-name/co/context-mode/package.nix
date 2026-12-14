@@ -11,12 +11,12 @@
 # (Node >= 24.15), so it runs on Node instead of the base package's Bun.
 pkgs.context-mode.overrideAttrs (
   finalAttrs: previousAttrs: {
-    version = "2.2.13";
+    version = "2.2.20";
     # Pi loads skills from the package manifest; generic discovery finds duplicate copies.
     dontInstallAgentSkills = true;
     src = fetchurl {
       url = "https://registry.npmjs.org/context-mode/-/context-mode-${finalAttrs.version}.tgz";
-      hash = "sha256-FrkUFWSKUV1KwQu5MbTBJILVEX1I/cstknIDAXYcPqY=";
+      hash = "sha256-J7/RB1yBDtXGsQWGvITw7SHx9A4/U65lV1UOnlpzINM=";
     };
     nativeBuildInputs = [ makeWrapper ];
     # Keep the whole published package: the CLI, the MCP server and the Pi adapter
