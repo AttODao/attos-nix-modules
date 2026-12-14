@@ -301,9 +301,9 @@ NixOSの `programs.ssh.systemd-ssh-proxy.enable` は既定falseにする。
 `readerGroup`（既定null）は既存の閲覧group、`onCalendar` は収集時刻。
 `publish.{enable,address,port}` は自ホストJSONだけの静的HTTP配信（既定無効、address必須、port 9180）。
 `fetch.<host>.url` は信頼する内部link上の他ホストのJSONをrootで取得する。firewallは利用側で限定する。
-`alert.{enable,to,from,sendmail,repeatInterval,staleAfter,authFailures,authAlertWindow,diskPercent,smartPercentageUsed,diskWritesPerDayGB,certificateDays,ignoreContainerPatterns}` はsendmailによる
-新規・継続・解消通知（既定無効、宛先必須、間隔86400秒・鮮度3600秒・認証失敗20件/run・認証失敗維持窓86400秒・disk 90%）。
-`alert.authAlertWindow`（既定86400秒）は認証失敗が閾値に達した後の維持窓で、その秒数のあいだ閾値到達区間が無くなるまで `auth/<name>` を開いたまま保持し、断続的な総当たりによる通知・解消の繰り返しを防ぐ。
+`alert.{enable,to,from,sendmail,repeatInterval,staleAfter,authFailures,authAlertWindow,authAlertClearIntervals,diskPercent,smartPercentageUsed,diskWritesPerDayGB,certificateDays,ignoreContainerPatterns}` はsendmailによる
+新規・継続・解消通知（既定無効、宛先必須、間隔86400秒・鮮度3600秒・認証失敗20件/run・認証失敗維持窓86400秒・認証失敗自動解消2連続正常区間・disk 90%）。
+`alert.authAlertClearIntervals`（正整数またはnull、既定2）は認証失敗アラートが開いた後に閾値未満の連続正常区間が指定回数続くと `auth/<name>` を自動解消する（nullで区間数による解消を無効化）。`alert.authAlertWindow`（既定86400秒）は閾値到達区間からの最大維持窓で、いずれか早い方の条件を満たした時点で解消し、断続的な総当たりによる通知・解消の繰り返しを防ぐ。
 `alert.ignoreContainerPatterns`（Python正規表現のlist、既定空）は一致するDocker container名を `ignored: true` としてレポートに残したまま停止・異常通知から除外する（`modules.forgejo-actions-runner` がDocker付きで有効なhostは既定で `^/?FORGEJO-ACTIONS-TASK-`）。
 SMARTは`smartctl --scan-open`で見つけたdevice（SATAは`-d sat`、開けなかったdeviceも含む）について、model・温度・稼働時間・exit statusの意味、NVMeのcritical_warningとビットの意味・percentage_used・spare・累積書込bytes・media errors、ATAの主要raw属性を保存する（serialは含めない）。
 失敗通知には具体的なSMART値を含める。`alert.smartPercentageUsed` は既定80（1–255、nullで無効）、NVMeの寿命使用率が以上なら `smart-wear/<device>`、spareがthreshold+10ポイント以下でも警告する。

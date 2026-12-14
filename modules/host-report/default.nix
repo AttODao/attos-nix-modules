@@ -74,7 +74,12 @@ in
       repeatInterval = seconds 86400 "Seconds between reminders for ongoing problems.";
       staleAfter = seconds 3600 "Maximum report age in seconds, including remote reports.";
       authFailures = seconds 20 "Matching failure events per collection interval before alerting.";
-      authAlertWindow = seconds 86400 "Seconds an authentication-failure alert stays open after the last interval that met authFailures, preventing flapping notifications during intermittent brute-force bursts.";
+      authAlertWindow = seconds 86400 "Maximum seconds an authentication-failure alert stays open after the last interval that met authFailures; the alert clears as soon as either authAlertClearIntervals consecutive clean intervals pass or this window elapses.";
+      authAlertClearIntervals = mkOption {
+        type = types.nullOr types.ints.positive;
+        default = 2;
+        description = "Consecutive clean collection intervals (below authFailures) required to clear an open authentication-failure alert; null disables interval-based clearing.";
+      };
       smartPercentageUsed = mkOption {
         type = types.nullOr (types.ints.between 1 255);
         default = 80;
