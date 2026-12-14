@@ -338,29 +338,45 @@ def log_alerts(checks, state, now):
 
 
 def auth_alerts(security, state, alert, now):
-    # An auth-failure alert stays open until no interval meets authFailures
-    # for authAlertWindow seconds; the collector decides, so a peer evaluates
-    # it without the sender's config.
+    # An auth-failure alert stays open until authAlertClearIntervals
+    # consecutive clean intervals pass or authAlertWindow seconds elapse
+    # without an interval meeting authFailures; the collector decides, so a
+    # peer evaluates it without the sender's config.
+    clear_intervals = alert.get('authAlertClearIntervals')
     window = alert.get('authAlertWindow')
     active = state.setdefault('auth_alerts', {})
+    triggered = set()
     for name, item in security.items():
         if item['failure'] and item['count'] >= alert['authFailures']:
+            triggered.add(name)
             seen = active.setdefault(
-                name, {'first_at': now, 'intervals': 0, 'peak_count': 0})
+                name, {'first_at': now, 'intervals': 0, 'peak_count': 0,
+                       'clean_intervals': 0})
             seen['last_at'] = now
             seen['intervals'] += 1
+            seen['clean_intervals'] = 0
             seen['last_count'] = item['count']
             seen['peak_count'] = max(seen['peak_count'], item['count'])
             seen['top_ips'] = item['top_ips']
+    for name, seen in active.items():
+        if name not in triggered:
+            seen['clean_intervals'] = seen.get('clean_intervals', 0) + 1
     kept = {}
-    if window:
-        for name, seen in active.items():
-            if now - seen['last_at'] < window:
-                kept[name] = seen
+    for name, seen in active.items():
+        clean = seen.get('clean_intervals', 0)
+        if clear_intervals and clean >= clear_intervals:
+            continue
+        if window and now - seen['last_at'] >= window:
+            continue
+        if not (clear_intervals or window or clean == 0):
+            continue
+        kept[name] = seen
     state['auth_alerts'] = kept
     return {name: {'last_count': seen['last_count'],
                    'peak_count': seen['peak_count'],
                    'intervals': seen['intervals'],
+                   'clean_intervals': seen.get('clean_intervals', 0),
+                   'clear_intervals': clear_intervals,
                    'top_ips': seen['top_ips'],
                    'first_seen': iso(seen['first_at']),
                    'last_seen': iso(seen['last_at']),
